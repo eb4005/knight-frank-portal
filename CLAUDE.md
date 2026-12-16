@@ -1,5 +1,7 @@
 # CLAUDE.md: Knight Frank Global Investment Portal (Prototype)
 
+@AGENTS.md
+
 This file is the project brief for Claude Code. Read it fully before doing anything. It captures every decision already agreed. When something here conflicts with a new instruction from Edwin, follow Edwin and update this file.
 
 ---
