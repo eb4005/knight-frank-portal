@@ -1,0 +1,39 @@
+import "server-only";
+import fxData from "@/data/fx.json";
+import type { Listing } from "./filters";
+import { priceBand } from "./format";
+import { fitsMandate, mandateScore } from "./recommend";
+import { ASSET_CLASS_IMAGE } from "./taxonomy";
+import type { Currency, Property, User } from "./types";
+
+const FX = fxData.rates as Record<Currency, number>;
+
+/**
+ * Turn properties into what a given user may see. This runs on the server, so
+ * for an investor a confidential deal is reduced to a teaser (region, asset
+ * class, price band) before anything is sent to the browser. Staff see all.
+ * (Phase 6 adds NDA unlocking: signed deals will be passed through in full.)
+ */
+export function toListings(properties: Property[], user: User): Listing[] {
+  const m = user.role === "investor" ? user.mandate : undefined;
+  return properties.map((p): Listing => {
+    const locked = user.role === "investor" && p.confidential;
+    const match = m ? mandateScore(p, m, locked) : 0;
+    if (!locked) return { locked: false, property: p, fits: m ? fitsMandate(p, m) : false, match };
+
+    const band = priceBand(p.price, p.currency);
+    return {
+      locked: true,
+      match,
+      teaser: {
+        id: p.id,
+        region: p.region,
+        assetClass: p.assetClass,
+        image: ASSET_CLASS_IMAGE[p.assetClass], // generic, so the photo gives nothing away
+        priceGuide: band.label,
+        bandUsd: [band.low * FX[p.currency], band.high * FX[p.currency]],
+        listedAt: p.listedAt,
+      },
+    };
+  });
+}

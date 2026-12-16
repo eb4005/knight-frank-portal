@@ -10,8 +10,14 @@ const NAV = {
     { href: "/", label: "Explore" },
     { href: "/portal", label: "Opportunities" },
   ],
-  advisor: [{ href: "/staff", label: "Clients" }],
-  admin: [{ href: "/staff", label: "Dashboard" }],
+  advisor: [
+    { href: "/staff", label: "Clients" },
+    { href: "/portal", label: "Opportunities" },
+  ],
+  admin: [
+    { href: "/staff", label: "Dashboard" },
+    { href: "/portal", label: "Opportunities" },
+  ],
 } as const;
 
 export function AppHeader({ user }: { user: User }) {

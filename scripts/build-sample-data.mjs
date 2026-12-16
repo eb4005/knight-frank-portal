@@ -523,6 +523,10 @@ const confidential = new Set([
   "saigon-riverside-hotel",
 ]);
 
+// Confidential deals get a neutral public id, because a name-based id like
+// "vistula-logistics-campus" would reveal the asset in links before the NDA.
+const offMarketId = new Map([...confidential].map((id, k) => [id, `off-market-${1001 + k}`]));
+
 const underOffer = new Set(["brickell-bay-hotel"]);
 
 // ───────────── Images ─────────────
@@ -587,7 +591,7 @@ const properties = listings.map((l, i) => {
     .slice(0, 10);
 
   return {
-    id: l.id,
+    id: offMarketId.get(l.id) ?? l.id,
     name: l.name,
     city: l.city,
     country: l.country,

@@ -3,27 +3,32 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatArea, formatMoney, formatYield } from "@/lib/format";
 import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
-import type { Currency, Property } from "@/lib/types";
+import type { Listing, LockedTeaser } from "@/lib/filters";
+import type { Property } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/** Renders a portal listing: the full card, or the locked teaser before an NDA. */
+export function ListingCard({ listing, priority }: { listing: Listing; priority?: boolean }) {
+  return listing.locked ? (
+    <LockedCard teaser={listing.teaser} />
+  ) : (
+    <PropertyCard property={listing.property} fitsMandate={listing.fits} priority={priority} />
+  );
+}
 
 /**
  * A data-first listing card: photo, name, location, and the three numbers
- * investors scan for (price, yield, income). Confidential deals render as a
- * locked card until the investor has signed an NDA.
+ * investors scan for (price, yield, income).
  */
 export function PropertyCard({
   property: p,
-  locked = false,
   fitsMandate = false,
   priority = false,
 }: {
   property: Property;
-  locked?: boolean;
   fitsMandate?: boolean;
   priority?: boolean;
 }) {
-  if (locked) return <LockedCard property={p} />;
-
   return (
     <Link
       href={`/property/${p.id}`}
@@ -40,7 +45,7 @@ export function PropertyCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-brand-navy">
+        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-brand-navy shadow-sm ring-1 ring-black/10">
           {assetClassLabel(p.assetClass, true)}
         </span>
         {p.status === "under-offer" && (
@@ -133,22 +138,20 @@ function SampleTag() {
 }
 
 /** Confidential deal before NDA: only region, asset class and a price guide band. */
-function LockedCard({ property: p }: { property: Property }) {
+function LockedCard({ teaser: t }: { teaser: LockedTeaser }) {
   return (
     <Link
-      href={`/property/${p.id}`}
+      href={`/property/${t.id}`}
       className="group flex flex-col overflow-hidden rounded-lg border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-navy/25 hover:shadow-lg"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-brand-navy">
-        {p.images[0] && (
-          <Image
-            src={p.images[0]}
-            alt=""
-            fill
-            sizes="(min-width: 1280px) 25vw, (min-width: 768px) 50vw, 100vw"
-            className="scale-110 object-cover opacity-40 blur-md"
-          />
-        )}
+        <Image
+          src={t.image}
+          alt=""
+          fill
+          sizes="(min-width: 1280px) 25vw, (min-width: 768px) 50vw, 100vw"
+          className="scale-110 object-cover opacity-40 blur-md"
+        />
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white">
           <span className="flex size-11 items-center justify-center rounded-full border border-white/40 bg-white/10 backdrop-blur">
             <Lock className="size-5" />
@@ -161,13 +164,13 @@ function LockedCard({ property: p }: { property: Property }) {
 
       <div className="flex flex-1 flex-col p-5">
         <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {regionLabel(p.region)} · {assetClassLabel(p.assetClass, true)}
+          {regionLabel(t.region)} · {assetClassLabel(t.assetClass, true)}
         </p>
         <h3 className="mt-1.5 font-heading text-lg leading-snug text-brand-navy">
           Off-market opportunity
         </h3>
         <dl className="mt-4 grid grid-cols-2 gap-3 border-y py-3.5">
-          <Metric label="Price guide" value={priceBand(p.price, p.currency)} />
+          <Metric label="Price guide" value={t.priceGuide} />
           <Metric label="Yield" value="NDA" />
         </dl>
         <span className="mt-3.5 text-xs font-medium text-brand-navy transition-colors group-hover:text-brand-red">
@@ -176,21 +179,4 @@ function LockedCard({ property: p }: { property: Property }) {
       </div>
     </Link>
   );
-}
-
-/**
- * A deliberately wide price guide for confidential deals, e.g. €128m → "€100m–€200m":
- * enough to qualify interest without revealing the asking price.
- * The band is a "round" step (1, 2, 2.5 or 5 × 10ⁿ) at least 40% of the price.
- */
-export function priceBand(price: number, currency: Currency) {
-  const magnitude = Math.pow(10, Math.floor(Math.log10(price * 0.4)));
-  const step =
-    [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((s) => s >= price * 0.4) ??
-    10 * magnitude;
-  const low = Math.floor(price / step) * step;
-  const from = formatMoney(low, currency);
-  const to = formatMoney(low + step, currency);
-  // "SAR 500m–SAR 750m" → "SAR 500m–750m"
-  return `${from}–${to.startsWith(`${currency} `) ? to.slice(4) : to}`;
 }

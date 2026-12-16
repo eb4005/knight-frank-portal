@@ -3,21 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 import { ExploreRegions } from "@/components/landing/explore-regions";
-import { PropertyCard } from "@/components/property-card";
+import { ListingCard } from "@/components/property-card";
 import { requireUser } from "@/lib/auth";
+import { toListings } from "@/lib/listings";
 import { countByRegion, getProperties } from "@/lib/properties";
-import { fitsMandate, recommend } from "@/lib/recommend";
-import { ASSET_CLASSES, assetClassLabel, regionLabel } from "@/lib/taxonomy";
+import { recommend } from "@/lib/recommend";
+import { ASSET_CLASS_IMAGE, ASSET_CLASSES, assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Mandate } from "@/lib/types";
-
-const ASSET_IMAGES: Record<string, string> = {
-  industrial: "/images/properties/industrial-3.jpg",
-  retail: "/images/properties/retail-1.jpg",
-  offices: "/images/properties/office-1.jpg",
-  hotels: "/images/properties/hotel-3.jpg",
-  "mixed-use": "/images/properties/mixed-2.jpg",
-  other: "/images/properties/education-1.jpg",
-};
 
 // Investor landing page: globe + regions, recommendations, asset classes.
 export default async function InvestorHome() {
@@ -25,7 +17,8 @@ export default async function InvestorHome() {
   const m = user.mandate;
   const properties = getProperties();
   const counts = countByRegion();
-  const recommended = m ? recommend(properties, m, 4) : [];
+  // Confidential deals are reduced to locked teasers on the server.
+  const recommended = m ? toListings(recommend(properties, m, 4), user) : [];
 
   return (
     <>
@@ -65,14 +58,8 @@ export default async function InvestorHome() {
               </Link>
             </div>
             <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-              {recommended.map((p, i) => (
-                <PropertyCard
-                  key={p.id}
-                  property={p}
-                  locked={p.confidential}
-                  fitsMandate={fitsMandate(p, m)}
-                  priority={i < 2}
-                />
+              {recommended.map((l, i) => (
+                <ListingCard key={l.locked ? l.teaser.id : l.property.id} listing={l} priority={i < 2} />
               ))}
             </div>
           </section>
@@ -90,7 +77,7 @@ export default async function InvestorHome() {
                   className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-lg bg-brand-navy p-4 text-white"
                 >
                   <Image
-                    src={ASSET_IMAGES[a.id]}
+                    src={ASSET_CLASS_IMAGE[a.id]}
                     alt=""
                     fill
                     sizes="(min-width: 1280px) 16vw, (min-width: 768px) 33vw, 50vw"

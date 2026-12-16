@@ -22,6 +22,21 @@ export function fitsMandate(p: Property, m: Mandate) {
   return Object.values(mandateFit(p, m)).every(Boolean);
 }
 
+/** How much each part of the mandate counts towards the match score. */
+const WEIGHTS = { region: 3, assetClass: 3, size: 2, yield: 2, tenure: 1 };
+
+/**
+ * Mandate score, 0–11. For a confidential deal the investor hasn't unlocked,
+ * pass `teaserOnly` so the ranking uses only what the locked card shows.
+ */
+export function mandateScore(p: Property, m: Mandate, teaserOnly = false) {
+  const fit = mandateFit(p, m);
+  const keys = teaserOnly
+    ? (["region", "assetClass"] as const)
+    : (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]);
+  return keys.reduce((s, k) => s + (fit[k] ? WEIGHTS[k] : 0), 0);
+}
+
 /**
  * Rank opportunities for an investor. A transparent weighted score: region and
  * asset class matter most, then deal size, yield and tenure. Ties go to the
@@ -29,17 +44,9 @@ export function fitsMandate(p: Property, m: Mandate) {
  * properties and downloaded IMs.
  */
 export function recommend(properties: Property[], m: Mandate, limit = 4) {
-  const weights = { region: 3, assetClass: 3, size: 2, yield: 2, tenure: 1 };
   return properties
     .filter((p) => p.status === "active")
-    .map((p) => {
-      const fit = mandateFit(p, m);
-      const score = (Object.keys(weights) as (keyof typeof weights)[]).reduce(
-        (s, k) => s + (fit[k] ? weights[k] : 0),
-        0,
-      );
-      return { p, score };
-    })
+    .map((p) => ({ p, score: mandateScore(p, m) }))
     .filter(({ score }) => score >= 6) // must at least match region + asset class, or most criteria
     .sort((a, b) => b.score - a.score || (b.p.yield ?? 0) - (a.p.yield ?? 0))
     .slice(0, limit)

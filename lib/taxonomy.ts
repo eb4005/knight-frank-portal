@@ -32,3 +32,13 @@ export const assetClassLabel = (id: AssetClassId, short = false) => {
   const a = ASSET_CLASSES.find((c) => c.id === id);
   return a ? (short ? a.short : a.label) : id;
 };
+
+/** One representative photo per asset class (landing tiles and locked cards). */
+export const ASSET_CLASS_IMAGE: Record<AssetClassId, string> = {
+  industrial: "/images/properties/industrial-3.jpg",
+  retail: "/images/properties/retail-1.jpg",
+  offices: "/images/properties/office-1.jpg",
+  hotels: "/images/properties/hotel-3.jpg",
+  "mixed-use": "/images/properties/mixed-2.jpg",
+  other: "/images/properties/education-1.jpg",
+};

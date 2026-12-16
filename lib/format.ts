@@ -31,3 +31,22 @@ export function formatYield(y: number | null) {
 export function formatArea(sqm: number) {
   return `${sqm.toLocaleString("en-GB")} sq m`;
 }
+
+/**
+ * A deliberately wide price guide for confidential deals, e.g. €128m → €100m–€200m:
+ * enough to qualify interest without revealing the asking price.
+ * The band is a "round" step (1, 2, 2.5 or 5 × 10ⁿ) at least 40% of the price.
+ */
+export function priceBand(price: number, currency: Currency) {
+  const magnitude = Math.pow(10, Math.floor(Math.log10(price * 0.4)));
+  const step =
+    [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((s) => s >= price * 0.4) ??
+    10 * magnitude;
+  const low = Math.floor(price / step) * step;
+  const high = low + step;
+  const from = formatMoney(low, currency);
+  const to = formatMoney(high, currency);
+  // "SAR 500m–SAR 750m" → "SAR 500m–750m"
+  const label = `${from}–${to.startsWith(`${currency} `) ? to.slice(4) : to}`;
+  return { low, high, label };
+}
