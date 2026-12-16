@@ -1,6 +1,6 @@
 import "server-only";
 import fxData from "@/data/fx.json";
-import type { Listing } from "./filters";
+import type { FilterDefaults, Listing } from "./filters";
 import { priceBand } from "./format";
 import { canSeeDetails, type NdaRecord } from "./nda";
 import { fitsMandate, mandateScore } from "./recommend";
@@ -37,4 +37,15 @@ export function toListings(properties: Property[], user: User, ndas: NdaRecord):
       },
     };
   });
+}
+
+/**
+ * Per-user filter defaults, shared by the portal and the AI assistant.
+ * Investors start sorted by fit to their mandate, with prices in their mandate
+ * currency. Staff start with the newest listings, in US dollars.
+ */
+export function filterDefaultsFor(user: User): FilterDefaults {
+  return user.role === "investor" && user.mandate
+    ? { sort: "match", ccy: user.mandate.currency }
+    : { sort: "newest", ccy: "USD" };
 }

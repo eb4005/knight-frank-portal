@@ -1,0 +1,277 @@
+"use client";
+
+import { ArrowRight, Loader2, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { AssistantResponse, ChatTurn } from "@/lib/assistant/types";
+import { cn } from "@/lib/utils";
+
+// The assistant's chat panel. It slides in from the right and stays open while
+// the portal behind it updates. The conversation is kept for this browser tab
+// (session storage, per user), so it survives moving between pages.
+
+type Msg = ChatTurn & { href?: string; count?: number; source?: AssistantResponse["source"]; error?: boolean };
+type State = { open: boolean; turns: Msg[] };
+
+const EMPTY: State = { open: false, turns: [] };
+const key = (userId: string) => `kf_chat_${userId}`;
+const listeners = new Set<() => void>();
+let cache: { raw: string | null; state: State } = { raw: null, state: EMPTY };
+
+function read(userId: string): State {
+  let raw: string | null = null;
+  try {
+    raw = sessionStorage.getItem(key(userId));
+  } catch {
+    // storage blocked: the chat still works, it just won't survive navigation
+  }
+  if (raw === cache.raw) return cache.state;
+  let state = EMPTY;
+  try {
+    state = raw ? { ...EMPTY, ...(JSON.parse(raw) as State) } : EMPTY;
+  } catch {}
+  cache = { raw, state };
+  return state;
+}
+
+function write(userId: string, next: State) {
+  const raw = JSON.stringify({ ...next, turns: next.turns.slice(-20) });
+  try {
+    sessionStorage.setItem(key(userId), raw);
+    cache = { raw, state: next };
+  } catch {
+    cache = { raw: null, state: next };
+  }
+  listeners.forEach((l) => l());
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** Chat state plus the actions the header and panel need. */
+export function useAssistant(userId: string) {
+  const state = useSyncExternalStore(subscribe, () => read(userId), () => EMPTY);
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  const set = (patch: Partial<State>) => write(userId, { ...read(userId), ...patch });
+
+  async function ask(message: string) {
+    const text = message.trim();
+    if (!text || pending) return;
+    const before = read(userId).turns;
+    write(userId, { open: true, turns: [...before, { role: "user", text }] });
+    setPending(true);
+
+    // Follow-ups refine what the portal is showing (or the last answer's results).
+    const lastPortal = [...before].reverse().find((t) => t.href?.startsWith("/portal"))?.href;
+    const current =
+      window.location.pathname === "/portal"
+        ? window.location.search
+        : (lastPortal?.split("?")[1] ?? "");
+
+    let reply: Msg;
+    try {
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          current,
+          history: before.filter((t) => !t.error).map(({ role, text }) => ({ role, text })),
+        }),
+      });
+      const data = (await res.json()) as AssistantResponse & { error?: string };
+      reply = res.ok
+        ? { role: "assistant", text: data.reply, href: data.href, count: data.count, source: data.source }
+        : { role: "assistant", text: data.error ?? "Something went wrong. Please try again.", error: true };
+    } catch {
+      reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
+    }
+    write(userId, { open: true, turns: [...read(userId).turns, reply] });
+    setPending(false);
+    // Show the results: the portal reads its filters from the address, so the
+    // grid, chips and counts update to match the answer.
+    if (reply.href && reply.href !== window.location.pathname + window.location.search) router.push(reply.href);
+  }
+
+  return {
+    open: state.open,
+    turns: state.turns,
+    pending,
+    ask,
+    setOpen: (open: boolean) => set({ open }),
+    reset: () => write(userId, { open: true, turns: [] }),
+  };
+}
+
+export const EXAMPLES = [
+  "Show me all logistics assets in Europe yielding above 6.5%",
+  "What hotels are available in the Middle East below AED 500 million?",
+  "Compare the three highest-yielding office assets in the UK",
+  "Logistics in Europe between €50m and €150m, above 6%, excluding leasehold",
+];
+
+export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant> }) {
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const { open, turns, pending, ask, setOpen, reset } = chat;
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+    // On wide screens the page makes room for the panel instead of hiding behind it.
+    document.documentElement.classList.toggle("kf-assistant-open", open);
+    return () => document.documentElement.classList.remove("kf-assistant-open");
+  }, [open]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [turns.length, pending]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, setOpen]);
+
+  if (!open) return null;
+
+  const send = (text: string) => {
+    void ask(text);
+    setDraft("");
+  };
+
+  return (
+    <aside
+      aria-label="Investment assistant"
+      className="fixed inset-x-0 bottom-0 top-[68px] z-40 flex flex-col border-l border-line bg-white shadow-[-12px_0_40px_rgba(0,0,0,0.12)] animate-in fade-in slide-in-from-right-4 duration-200 motion-reduce:animate-none md:left-auto md:w-[420px]"
+    >
+      <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+        <span className="flex size-8 items-center justify-center rounded-full bg-crimson/10">
+          <Sparkles className="size-4 text-crimson" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-sans text-sm font-semibold text-ink">Investment assistant</h2>
+          <p className="text-[11px] text-muted-foreground">Answers only from the live listings you can see</p>
+        </div>
+        {turns.length > 0 && (
+          <button
+            type="button"
+            onClick={reset}
+            className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-warm-2 hover:text-ink"
+            aria-label="New conversation"
+            title="New conversation"
+          >
+            <RotateCcw className="size-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-warm-2 hover:text-ink"
+          aria-label="Close assistant"
+        >
+          <X className="size-4" />
+        </button>
+      </header>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
+        {turns.length === 0 && (
+          <div>
+            <p className="text-sm leading-relaxed text-ink">
+              Ask in your own words. I turn the question into filters, the portal shows the matching
+              deals, and I summarise them. I never invent properties or figures.
+            </p>
+            <p className="mt-5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Try</p>
+            <ul className="mt-2 space-y-2">
+              {EXAMPLES.map((q) => (
+                <li key={q}>
+                  <button
+                    type="button"
+                    onClick={() => send(q)}
+                    className="w-full rounded-lg border border-line px-3 py-2.5 text-left text-[13px] text-ink transition-colors hover:border-ink/40 hover:bg-warm-2"
+                  >
+                    {q}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {turns.map((t, i) =>
+          t.role === "user" ? (
+            <p key={i} className="ml-10 rounded-panel rounded-br-md bg-warm px-4 py-2.5 text-sm text-ink">
+              {t.text}
+            </p>
+          ) : (
+            <div key={i} className="mr-4">
+              <p className={cn("whitespace-pre-line text-sm leading-relaxed", t.error ? "text-destructive" : "text-ink")}>
+                {t.text}
+              </p>
+              {t.href && (
+                <Link
+                  href={t.href}
+                  className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-crimson underline-offset-4 hover:underline"
+                >
+                  {t.href.startsWith("/compare")
+                    ? "Open the comparison"
+                    : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              )}
+              {t.source === "fallback" && (
+                <p className="mt-1 text-[11px] text-muted-foreground">Answered by the built-in search (no AI)</p>
+              )}
+            </div>
+          ),
+        )}
+
+        {pending && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Searching the listings…
+          </p>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <form
+        className="border-t border-line p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(draft);
+        }}
+      >
+        <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2 focus-within:border-ink">
+          <textarea
+            ref={inputRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(draft);
+              }
+            }}
+            rows={1}
+            maxLength={500}
+            placeholder={turns.length ? "Refine: “now only freehold”…" : "Ask about any opportunity…"}
+            aria-label="Ask the assistant"
+            className="max-h-32 min-h-6 flex-1 resize-none bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted-foreground [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || pending}
+            aria-label="Send"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-crimson text-white transition-colors hover:bg-crimson-dark disabled:opacity-40"
+          >
+            <SendHorizontal className="size-4" />
+          </button>
+        </div>
+      </form>
+    </aside>
+  );
+}

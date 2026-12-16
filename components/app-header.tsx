@@ -47,7 +47,7 @@ export async function AppHeader({ user }: { user: User }) {
         <NavLinks items={items} userId={user.id} showCount={investor} />
         <div className="ml-auto flex items-center gap-3">
           <div className="md:w-[280px] xl:w-[360px]">
-            <CommandBar items={await buildSearchIndex(user)} />
+            <CommandBar items={await buildSearchIndex(user)} userId={user.id} />
           </div>
           <AvatarMenu initials={initials} name={user.name} detail={detail} logout={logout} />
           <MobileNav items={items} userId={user.id} showCount={investor} logout={logout} />

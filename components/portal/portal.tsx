@@ -138,7 +138,7 @@ export function Portal({
         {chips.length > 0 && <Chips chips={chips} update={update} />}
 
         {results.length > 0 ? (
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="kf-results-grid mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((l, i) => (
               <ListingCard key={listingId(l)} listing={l} priority={i < 3} userId={userId} />
             ))}

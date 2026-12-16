@@ -3,21 +3,24 @@
 import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AssistantPanel, EXAMPLES, useAssistant } from "@/components/assistant/assistant-panel";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { SearchItem } from "@/lib/search-index";
 import { ASSET_CLASSES, REGIONS } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 
-type Row = { key: string; href: string; title: string; subtitle?: string; group: string };
+/** A row either opens a page (href) or asks the assistant (ask). */
+type Row = { key: string; href?: string; ask?: string; title: string; subtitle?: string; group: string };
 
 /**
- * The "Ask about any opportunity… ⌘K" bar. Until the AI assistant is built
- * (Phase 7) it is a fast search: listings by name, city, type or tenant, jumps
- * to a region or asset class, and "search all opportunities for …".
+ * The "Ask about any opportunity… ⌘K" bar. Enter sends the question to the AI
+ * assistant (which opens its panel and updates the portal). The rows below
+ * still jump straight to a listing, region or asset class.
  * Ctrl+K / ⌘K opens it from any page.
  */
-export function CommandBar({ items }: { items: SearchItem[] }) {
+export function CommandBar({ items, userId }: { items: SearchItem[]; userId: string }) {
   const router = useRouter();
+  const chat = useAssistant(userId);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -44,24 +47,25 @@ export function CommandBar({ items }: { items: SearchItem[] }) {
     const listings: Row[] = (q ? items.filter((i) => hit(i.text)) : items.slice(0, 5))
       .slice(0, 8)
       .map((i) => ({ key: i.href, href: i.href, title: i.title, subtitle: i.subtitle, group: q ? "Opportunities" : "Suggested" }));
-    const search: Row[] = q
-      ? [{ key: "search", href: `/portal?q=${encodeURIComponent(query.trim())}`, title: `Search all opportunities for “${query.trim()}”`, group: "Search" }]
-      : [];
-    return [...search, ...listings, ...markets.slice(0, q ? 6 : 14)];
+    const ask: Row[] = q
+      ? [{ key: "ask", ask: query.trim(), title: `Ask the assistant: “${query.trim()}”`, group: "Assistant" }]
+      : EXAMPLES.slice(0, 2).map((e) => ({ key: `ex-${e}`, ask: e, title: e, group: "Ask the assistant" }));
+    return [...ask, ...listings, ...markets.slice(0, q ? 6 : 14)];
   }, [items, query]);
 
   const go = (row: Row | undefined) => {
     if (!row) return;
     setOpen(false);
     setQuery("");
-    router.push(row.href);
+    if (row.ask) void chat.ask(row.ask);
+    else if (row.href) router.push(row.href);
   };
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => (chat.open ? chat.setOpen(false) : setOpen(true))}
         className="hidden h-10 w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-sm text-muted-foreground transition-colors hover:border-ink/40 md:flex"
       >
         <Sparkles className="size-4 shrink-0 text-crimson" aria-hidden />
@@ -111,7 +115,7 @@ export function CommandBar({ items }: { items: SearchItem[] }) {
                   go(rows[active]);
                 }
               }}
-              placeholder="Search a property, city, tenant or asset class…"
+              placeholder="Ask a question, or search a property, city or tenant…"
               aria-label="Search opportunities"
               className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted-foreground"
             />
@@ -136,6 +140,7 @@ export function CommandBar({ items }: { items: SearchItem[] }) {
                     i === active && "bg-warm-2",
                   )}
                 >
+                  {r.ask && <Sparkles className="size-4 shrink-0 text-crimson" aria-hidden />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
                     {r.subtitle && <span className="block truncate text-xs text-muted-foreground">{r.subtitle}</span>}
@@ -146,10 +151,11 @@ export function CommandBar({ items }: { items: SearchItem[] }) {
             ))}
           </ul>
           <p className="border-t bg-warm-2 px-4 py-2.5 text-[11px] text-muted-foreground">
-            The AI assistant (natural-language questions) arrives in the next build. ↑↓ to move, Enter to open.
+            Enter asks the assistant. ↑↓ to jump to a listing, region or asset class instead.
           </p>
         </DialogContent>
       </Dialog>
+      <AssistantPanel chat={chat} />
     </>
   );
 }
