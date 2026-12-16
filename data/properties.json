@@ -199,9 +199,9 @@
       "Power and cooling costs passed through to the tenant"
     ],
     "images": [
+      "/images/properties/datacentre-1.jpg",
       "/images/properties/datacentre-2.jpg",
-      "/images/properties/datacentre-3.jpg",
-      "/images/properties/datacentre-1.jpg"
+      "/images/properties/datacentre-3.jpg"
     ],
     "lat": 50.11,
     "lng": 8.68,
@@ -241,9 +241,9 @@
       "Five modern buildings completed since 2020"
     ],
     "images": [
+      "/images/properties/industrial-5.jpg",
       "/images/properties/industrial-1.jpg",
-      "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg"
+      "/images/properties/industrial-2.jpg"
     ],
     "lat": 52.23,
     "lng": 21.01,
@@ -283,9 +283,9 @@
       "Rare freehold of an entire building"
     ],
     "images": [
-      "/images/properties/office-7.jpg",
-      "/images/properties/city-1.jpg",
-      "/images/properties/city-2.jpg"
+      "/images/properties/office-1.jpg",
+      "/images/properties/office-2.jpg",
+      "/images/properties/office-3.jpg"
     ],
     "lat": 48.88,
     "lng": 2.3,
@@ -325,9 +325,9 @@
       "97% occupancy across 85 units"
     ],
     "images": [
+      "/images/properties/retail-1.jpg",
       "/images/properties/retail-2.jpg",
-      "/images/properties/retail-3.jpg",
-      "/images/properties/retail-1.jpg"
+      "/images/properties/retail-3.jpg"
     ],
     "lat": 45.48,
     "lng": 9.19,
@@ -368,9 +368,9 @@
       "Lisbon tourism at record levels"
     ],
     "images": [
-      "/images/properties/hotel-4.jpg",
-      "/images/properties/hotel-5.jpg",
-      "/images/properties/hotel-7.jpg"
+      "/images/properties/hotel-2.jpg",
+      "/images/properties/hotel-3.jpg",
+      "/images/properties/hotel-4.jpg"
     ],
     "lat": 38.71,
     "lng": -9.13,
@@ -411,9 +411,9 @@
       "Next to Amsterdam Zuid station"
     ],
     "images": [
-      "/images/properties/mixed-3.jpg",
-      "/images/properties/mixed-4.jpg",
-      "/images/properties/mixed-5.jpg"
+      "/images/properties/mixed-1.jpg",
+      "/images/properties/mixed-2.jpg",
+      "/images/properties/mixed-3.jpg"
     ],
     "lat": 52.34,
     "lng": 4.87,
@@ -493,9 +493,9 @@
       "Sports hall and 4G pitches included"
     ],
     "images": [
-      "/images/properties/mixed-6.jpg",
       "/images/properties/education-1.jpg",
-      "/images/properties/education-2.jpg"
+      "/images/properties/education-2.jpg",
+      "/images/properties/mixed-6.jpg"
     ],
     "lat": 48.18,
     "lng": 11.58,
@@ -535,9 +535,9 @@
       "Rare City freehold"
     ],
     "images": [
+      "/images/properties/office-3.jpg",
       "/images/properties/office-4.jpg",
-      "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg"
+      "/images/properties/office-5.jpg"
     ],
     "lat": 51.518,
     "lng": -0.089,
@@ -577,9 +577,9 @@
       "Freehold"
     ],
     "images": [
+      "/images/properties/office-4.jpg",
       "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg",
-      "/images/properties/office-7.jpg"
+      "/images/properties/office-6.jpg"
     ],
     "lat": 53.48,
     "lng": -2.25,
@@ -620,9 +620,9 @@
       "Six tenants spread the risk"
     ],
     "images": [
+      "/images/properties/office-5.jpg",
       "/images/properties/office-6.jpg",
-      "/images/properties/office-7.jpg",
-      "/images/properties/city-1.jpg"
+      "/images/properties/office-7.jpg"
     ],
     "lat": 52.48,
     "lng": -1.9,
@@ -662,9 +662,9 @@
       "Parkside setting in the city centre"
     ],
     "images": [
+      "/images/properties/office-6.jpg",
       "/images/properties/office-7.jpg",
-      "/images/properties/city-1.jpg",
-      "/images/properties/city-2.jpg"
+      "/images/properties/city-1.jpg"
     ],
     "lat": 55.94,
     "lng": -3.19,
@@ -704,9 +704,9 @@
       "Direct access to M1 junction 15"
     ],
     "images": [
+      "/images/properties/industrial-1.jpg",
       "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg",
-      "/images/properties/industrial-4.jpg"
+      "/images/properties/industrial-3.jpg"
     ],
     "lat": 52.2,
     "lng": -0.9,
@@ -746,9 +746,9 @@
       "Confidential: NDA required"
     ],
     "images": [
-      "/images/properties/mixed-5.jpg",
       "/images/properties/mixed-6.jpg",
-      "/images/properties/mixed-7.jpg"
+      "/images/properties/mixed-7.jpg",
+      "/images/properties/mixed-5.jpg"
     ],
     "lat": 50.9,
     "lng": -1.4,
@@ -788,9 +788,9 @@
       "7.8% yield"
     ],
     "images": [
-      "/images/properties/retail-1.jpg",
       "/images/properties/retail-2.jpg",
-      "/images/properties/retail-3.jpg"
+      "/images/properties/retail-3.jpg",
+      "/images/properties/retail-1.jpg"
     ],
     "lat": 51.52,
     "lng": -2.59,
@@ -832,9 +832,9 @@
       "Walking distance to the British Museum"
     ],
     "images": [
-      "/images/properties/city-2.jpg",
       "/images/properties/hotel-1.jpg",
-      "/images/properties/hotel-6.jpg"
+      "/images/properties/hotel-6.jpg",
+      "/images/properties/city-1.jpg"
     ],
     "lat": 51.52,
     "lng": -0.125,
@@ -874,9 +874,9 @@
       "Fee simple (US equivalent of freehold)"
     ],
     "images": [
-      "/images/properties/industrial-1.jpg",
       "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg"
+      "/images/properties/industrial-3.jpg",
+      "/images/properties/industrial-4.jpg"
     ],
     "lat": 32.9,
     "lng": -96.97,
@@ -916,9 +916,9 @@
       "Midtown South trophy vacancy under 5%"
     ],
     "images": [
-      "/images/properties/office-4.jpg",
-      "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg"
+      "/images/properties/office-7.jpg",
+      "/images/properties/city-1.jpg",
+      "/images/properties/city-2.jpg"
     ],
     "lat": 40.74,
     "lng": -73.99,
@@ -958,9 +958,9 @@
       "Bought at well below replacement cost"
     ],
     "images": [
-      "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg",
-      "/images/properties/office-7.jpg"
+      "/images/properties/city-1.jpg",
+      "/images/properties/city-2.jpg",
+      "/images/properties/office-1.jpg"
     ],
     "lat": 30.25,
     "lng": -97.75,
@@ -1000,9 +1000,9 @@
       "Brand management agreement can be terminated on sale"
     ],
     "images": [
-      "/images/properties/hotel-8.jpg",
-      "/images/properties/hotel-2.jpg",
-      "/images/properties/hotel-3.jpg"
+      "/images/properties/hotel-3.jpg",
+      "/images/properties/hotel-4.jpg",
+      "/images/properties/hotel-5.jpg"
     ],
     "lat": 25.76,
     "lng": -80.19,
@@ -1042,9 +1042,9 @@
       "7.6% yield"
     ],
     "images": [
+      "/images/properties/retail-3.jpg",
       "/images/properties/retail-1.jpg",
-      "/images/properties/retail-2.jpg",
-      "/images/properties/retail-3.jpg"
+      "/images/properties/retail-2.jpg"
     ],
     "lat": 33.45,
     "lng": -112.07,
@@ -1168,9 +1168,9 @@
       "No income tax on rental income"
     ],
     "images": [
+      "/images/properties/hotel-4.jpg",
       "/images/properties/hotel-5.jpg",
-      "/images/properties/hotel-7.jpg",
-      "/images/properties/hotel-8.jpg"
+      "/images/properties/hotel-7.jpg"
     ],
     "lat": 25.08,
     "lng": 55.14,
@@ -1210,8 +1210,8 @@
       "Freehold"
     ],
     "images": [
+      "/images/properties/hotel-5.jpg",
       "/images/properties/hotel-7.jpg",
-      "/images/properties/hotel-8.jpg",
       "/images/properties/hotel-2.jpg"
     ],
     "lat": 24.54,
@@ -1296,9 +1296,9 @@
       "8.4% yield"
     ],
     "images": [
-      "/images/properties/industrial-1.jpg",
-      "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg"
+      "/images/properties/industrial-3.jpg",
+      "/images/properties/industrial-4.jpg",
+      "/images/properties/industrial-5.jpg"
     ],
     "lat": 25.01,
     "lng": 55.1,
@@ -1338,9 +1338,9 @@
       "Freehold"
     ],
     "images": [
-      "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg",
-      "/images/properties/office-7.jpg"
+      "/images/properties/office-1.jpg",
+      "/images/properties/office-2.jpg",
+      "/images/properties/office-3.jpg"
     ],
     "lat": 24.69,
     "lng": 46.68,
@@ -1380,9 +1380,9 @@
       "7.9% yield"
     ],
     "images": [
-      "/images/properties/mixed-5.jpg",
-      "/images/properties/mixed-6.jpg",
-      "/images/properties/mixed-7.jpg"
+      "/images/properties/mixed-2.jpg",
+      "/images/properties/mixed-3.jpg",
+      "/images/properties/mixed-4.jpg"
     ],
     "lat": 24.8,
     "lng": 46.61,
@@ -1423,9 +1423,9 @@
       "98% let"
     ],
     "images": [
-      "/images/properties/office-7.jpg",
-      "/images/properties/city-1.jpg",
-      "/images/properties/city-2.jpg"
+      "/images/properties/office-2.jpg",
+      "/images/properties/office-3.jpg",
+      "/images/properties/office-4.jpg"
     ],
     "lat": 1.28,
     "lng": 103.85,
@@ -1552,9 +1552,9 @@
       "Income in US dollars"
     ],
     "images": [
+      "/images/properties/hotel-7.jpg",
       "/images/properties/hotel-2.jpg",
-      "/images/properties/hotel-3.jpg",
-      "/images/properties/hotel-4.jpg"
+      "/images/properties/hotel-3.jpg"
     ],
     "lat": -8.69,
     "lng": 115.16,
@@ -1594,9 +1594,9 @@
       "Freehold"
     ],
     "images": [
-      "/images/properties/datacentre-2.jpg",
       "/images/properties/datacentre-3.jpg",
-      "/images/properties/datacentre-1.jpg"
+      "/images/properties/datacentre-1.jpg",
+      "/images/properties/datacentre-2.jpg"
     ],
     "lat": 19.03,
     "lng": 73.03,
@@ -1680,9 +1680,9 @@
       "Income in US dollars"
     ],
     "images": [
-      "/images/properties/city-2.jpg",
       "/images/properties/hotel-1.jpg",
-      "/images/properties/hotel-6.jpg"
+      "/images/properties/hotel-6.jpg",
+      "/images/properties/city-1.jpg"
     ],
     "lat": 10.78,
     "lng": 106.7,
@@ -1722,9 +1722,9 @@
       "Freehold"
     ],
     "images": [
-      "/images/properties/office-5.jpg",
-      "/images/properties/office-6.jpg",
-      "/images/properties/office-7.jpg"
+      "/images/properties/office-3.jpg",
+      "/images/properties/office-4.jpg",
+      "/images/properties/office-5.jpg"
     ],
     "lat": -33.86,
     "lng": 151.2,
@@ -1764,9 +1764,9 @@
       "Four tenants spread the risk"
     ],
     "images": [
-      "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg",
-      "/images/properties/industrial-4.jpg"
+      "/images/properties/industrial-5.jpg",
+      "/images/properties/industrial-1.jpg",
+      "/images/properties/industrial-2.jpg"
     ],
     "lat": -37.8,
     "lng": 144.88,
@@ -1889,9 +1889,9 @@
       "7.1% yield"
     ],
     "images": [
-      "/images/properties/retail-3.jpg",
       "/images/properties/retail-1.jpg",
-      "/images/properties/retail-2.jpg"
+      "/images/properties/retail-2.jpg",
+      "/images/properties/retail-3.jpg"
     ],
     "lat": -31.89,
     "lng": 115.95,
@@ -1931,9 +1931,9 @@
       "Close to Sandton Gautrain station"
     ],
     "images": [
-      "/images/properties/office-1.jpg",
-      "/images/properties/office-2.jpg",
-      "/images/properties/office-3.jpg"
+      "/images/properties/office-4.jpg",
+      "/images/properties/office-5.jpg",
+      "/images/properties/office-6.jpg"
     ],
     "lat": -26.11,
     "lng": 28.05,
@@ -1973,9 +1973,9 @@
       "Average room rate above 2019 level"
     ],
     "images": [
-      "/images/properties/hotel-7.jpg",
-      "/images/properties/hotel-8.jpg",
-      "/images/properties/hotel-2.jpg"
+      "/images/properties/hotel-3.jpg",
+      "/images/properties/hotel-4.jpg",
+      "/images/properties/hotel-5.jpg"
     ],
     "lat": -33.9,
     "lng": 18.42,
@@ -2016,9 +2016,9 @@
       "99-year lease, 92 years remaining"
     ],
     "images": [
-      "/images/properties/industrial-3.jpg",
-      "/images/properties/industrial-4.jpg",
-      "/images/properties/industrial-5.jpg"
+      "/images/properties/industrial-1.jpg",
+      "/images/properties/industrial-2.jpg",
+      "/images/properties/industrial-3.jpg"
     ],
     "lat": -1.32,
     "lng": 36.92,
@@ -2057,9 +2057,9 @@
       "Rents agreed in US dollars"
     ],
     "images": [
-      "/images/properties/mixed-7.jpg",
-      "/images/properties/mixed-1.jpg",
-      "/images/properties/mixed-2.jpg"
+      "/images/properties/mixed-3.jpg",
+      "/images/properties/mixed-4.jpg",
+      "/images/properties/mixed-5.jpg"
     ],
     "lat": 6.43,
     "lng": 3.42,
@@ -2141,9 +2141,9 @@
       "Freehold"
     ],
     "images": [
-      "/images/properties/industrial-1.jpg",
       "/images/properties/industrial-2.jpg",
-      "/images/properties/industrial-3.jpg"
+      "/images/properties/industrial-3.jpg",
+      "/images/properties/industrial-4.jpg"
     ],
     "lat": 43.65,
     "lng": -79.61,
@@ -2183,9 +2183,9 @@
       "96% let"
     ],
     "images": [
-      "/images/properties/retail-1.jpg",
       "/images/properties/retail-2.jpg",
-      "/images/properties/retail-3.jpg"
+      "/images/properties/retail-3.jpg",
+      "/images/properties/retail-1.jpg"
     ],
     "lat": 19.43,
     "lng": -99.2,

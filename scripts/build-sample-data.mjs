@@ -534,7 +534,7 @@ const POOLS = {
   industrial: range("industrial", 5),
   datacentre: range("datacentre", 3),
   office: [...range("office", 7), "city-1", "city-2"],
-  resort: ["hotel-2", "hotel-3", "hotel-4", "hotel-5", "hotel-7", "hotel-8"],
+  resort: ["hotel-2", "hotel-3", "hotel-4", "hotel-5", "hotel-7"], // hotel-8 is near-identical to hotel-2
   cityHotel: ["hotel-1", "hotel-6", "city-1", "city-2"],
   retail: range("retail", 3),
   mixed: range("mixed", 7),
@@ -558,10 +558,16 @@ function poolFor(l) {
   return POOLS.office; // e.g. life sciences
 }
 
-/** Main photo + two gallery photos, rotated so neighbours in a pool differ. */
-function imagesFor(l, i) {
+/**
+ * Main photo + two gallery photos. Each pool hands out its photos in turn, so
+ * main photos only repeat once a pool's photos have all been used.
+ */
+const poolCursor = new Map();
+function imagesFor(l) {
   const pool = poolFor(l);
-  return [0, 1, 2].map((k) => IMG(pool[(i + k) % pool.length]));
+  const start = poolCursor.get(pool) ?? 0;
+  poolCursor.set(pool, start + 1);
+  return [0, 1, 2].map((k) => IMG(pool[(start + k) % pool.length]));
 }
 
 // ───────────── Build ─────────────
@@ -607,7 +613,7 @@ const properties = listings.map((l, i) => {
     summary: l.summary,
     description: l.description,
     highlights: l.highlights,
-    images: imagesFor(l, i),
+    images: imagesFor(l),
     lat: l.lat,
     lng: l.lng,
     confidential: confidential.has(l.id),

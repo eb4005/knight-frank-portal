@@ -6,6 +6,7 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 | Date | Hours | What was done | AI tools used |
 |---|---|---|---|
 | 2026-12-16 | (fill in) | Read brief, planned approach, decided roles and demo logins, created repo | Claude Code (planning, brief analysis) |
+| 2026-12-16 | (fill in) | Phases 1–4: scaffold, Vercel, auth + demo logins, sample dataset + images, globe landing page with recommendations | Claude Code (code, data generation, browser testing) |
 
 ## Decisions
 - **Demo logins:** `user1–3@demo.com` (investors), `advisor@demo.com`, `admin@demo.com`; password `demo123`.
@@ -24,3 +25,8 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 - **Regions:** `data/countries.json` maps country → region; the UK is separate from Europe.
 - **Images:** 37 **CC0 / public-domain** stock photos (rawpixel, StockSnap) found through the official **Openverse API**. I reviewed them visually and **excluded any with brand names or recognisable landmarks**, so a fictional deal is never shown with a real building. They were resized to web size (~3.5 MB total) and credited in `public/images/credits.json`. Each property gets 3 photos from a pool matching its type (`imagesFor()` in the build script). They are labelled as illustrative sample images. An earlier attempt through Unsplash's private API was blocked by the permission system and was not pursued.
 - **Database:** none for the core build. Properties are stored in a JSON file in the repo, and per-user state in the browser. A small hosted DB is to be added only for the cross-user staff features (see CLAUDE.md).
+- **Landing page (Phase 4):** a navy hero with an interactive globe (**globe.gl**, loaded only in the browser). Countries are drawn as fine dots, not satellite imagery. There is one marker per region with its opportunity count, and the UK is separate from Europe. The globe rotates slowly and pauses on hover. Hovering a region in the list turns the globe to it, and clicking a marker glides in and opens the portal filtered to that region. "Rest of the World" is a list item only. The globe is hidden on small screens, where the region list does the same job. Respects reduced motion; zoom is turned off so page scrolling isn't hijacked. Investors' mandate regions show a red dot.
+- **Globe map data:** Natural Earth 110m countries, slimmed to ~160 KB (Antarctica removed, coordinates rounded to 2 decimals). Rounding broke one polygon (North Korea) in the hex-dot library, so that country keeps its original precision.
+- **Recommendations:** `lib/recommend.ts` scores each listing against the investor's mandate (region 3, asset class 3, deal size 2, yield 2, tenure 1) and shows the best 4 with "Fits mandate" where every criterion matches. Simple, explainable rules rather than ML; it reads the same data as everything else.
+- **Property cards:** price, yield and income are the largest elements, and the currency code is set small so values never wrap. Confidential deals show a **locked card** with only region, asset class and a wide price band (e.g. "$50m–$100m"), never the name, city or exact price.
+- **Photo rotation:** each photo pool hands out its photos in turn, so cards side by side don't repeat a photo.

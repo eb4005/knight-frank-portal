@@ -1,0 +1,47 @@
+import fxData from "@/data/fx.json";
+import type { Mandate, Property } from "./types";
+
+const fx = fxData.rates as Record<string, number>;
+
+/** Which parts of an investor's mandate a property satisfies. */
+export function mandateFit(p: Property, m: Mandate) {
+  const toUsd = (millions: number) => millions * 1_000_000 * (fx[m.currency] ?? 1);
+  return {
+    region: m.regions.includes(p.region),
+    assetClass: m.assetClasses.includes(p.assetClass),
+    size:
+      (m.dealSizeMin == null || p.priceUsd >= toUsd(m.dealSizeMin)) &&
+      (m.dealSizeMax == null || p.priceUsd <= toUsd(m.dealSizeMax)),
+    yield: m.minYield == null || (p.yield != null && p.yield >= m.minYield),
+    tenure: !m.freeholdOnly || p.tenure === "freehold",
+  };
+}
+
+/** True when a property meets every criterion in the mandate. */
+export function fitsMandate(p: Property, m: Mandate) {
+  return Object.values(mandateFit(p, m)).every(Boolean);
+}
+
+/**
+ * Rank opportunities for an investor. A transparent weighted score: region and
+ * asset class matter most, then deal size, yield and tenure. Ties go to the
+ * higher yield. In production this would also use viewing history, saved
+ * properties and downloaded IMs.
+ */
+export function recommend(properties: Property[], m: Mandate, limit = 4) {
+  const weights = { region: 3, assetClass: 3, size: 2, yield: 2, tenure: 1 };
+  return properties
+    .filter((p) => p.status === "active")
+    .map((p) => {
+      const fit = mandateFit(p, m);
+      const score = (Object.keys(weights) as (keyof typeof weights)[]).reduce(
+        (s, k) => s + (fit[k] ? weights[k] : 0),
+        0,
+      );
+      return { p, score };
+    })
+    .filter(({ score }) => score >= 6) // must at least match region + asset class, or most criteria
+    .sort((a, b) => b.score - a.score || (b.p.yield ?? 0) - (a.p.yield ?? 0))
+    .slice(0, limit)
+    .map(({ p }) => p);
+}
