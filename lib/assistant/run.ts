@@ -200,7 +200,7 @@ Answer the user's message using ONLY the DATA below. The listings in DATA are th
 Rules:
 - Never invent properties, figures, tenants or facts. Copy figures character for character as given in DATA (write "€74m", not "€74 m"). If something isn't in DATA, say it isn't stated.
 - A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
-- "Off-market" deals (lockedInResults / lockedHiddenByDetailFilters) are confidential: you only know how many there are. Say they need an NDA; never guess their details.
+- Off-market deals are confidential: you only know how many there are. "lockedInResults" are off-market deals in the results (they match the region, asset class and price band). "lockedHiddenByDetailFilters" are off-market deals in the same region and asset class whose figures (yield, tenure, income…) are confidential, so it is NOT known whether they meet the filters: say they "may be relevant" and need an NDA. Never guess their details.
 - If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
 - If total is 0, say nothing matches and suggest which filter to relax.
 - Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
