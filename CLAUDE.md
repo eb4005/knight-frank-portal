@@ -178,7 +178,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Globe | **globe.gl** (three.js), client-only dynamic import |
 | Map view | Leaflet + OpenStreetMap tiles (property page map; portal map view not built yet) |
 | Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
-| AI | **Groq for now** (free tier, `openai/gpt-oss-120b`, key `GROQ_API_KEY`) via `app/api/assistant/route.ts`; switch to Claude when credits are bought (only `lib/assistant/llm.ts` changes). Built-in keyword fallback when no key or the API fails |
+| AI | **Groq for now** (free tier; `openai/gpt-oss-20b` reads the question, `openai/gpt-oss-120b` writes the reply; key `GROQ_API_KEY`) via `app/api/assistant/route.ts`; switch to Claude when credits are bought (only `lib/assistant/llm.ts` changes). Built-in keyword fallback when no key or the API fails |
 | Auth | NextAuth credentials provider (or signed cookie) + middleware route protection; demo users in `data/users.json` |
 | State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookies per user for NDA status and the edited mandate** (so the server can trust them; see NOTES.md) |
 | Hosting | **Vercel**, code on **GitHub** |
@@ -263,4 +263,4 @@ Always keep a deployed, working version. Never leave the app broken between phas
 - [x] Knight Frank brand: logo SVG received; "Capital Access" redesign built 2026-12-16/17 (see NOTES.md)
 - [x] Property images: UK photos from the KF PDF; other regions CC0 stock labelled as samples
 - [ ] Display currency preference
-- [ ] AI provider and API key: Groq chosen for now (2026-12-17); Edwin to add `GROQ_API_KEY` to Vercel and `.env.local`; Claude later
+- [ ] AI provider and API key: Groq connected 2026-12-17 with a temporary test key (in `.env.local` and Vercel). Edwin to replace the key, and later move to Claude

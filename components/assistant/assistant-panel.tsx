@@ -209,9 +209,7 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
             </p>
           ) : (
             <div key={i} className="mr-4">
-              <p className={cn("whitespace-pre-line text-sm leading-relaxed", t.error ? "text-destructive" : "text-ink")}>
-                {t.text}
-              </p>
+              <ReplyText text={t.text} error={t.error} />
               {t.href && (
                 <Link
                   href={t.href}
@@ -273,5 +271,33 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
         </div>
       </form>
     </aside>
+  );
+}
+
+/** A reply: paragraphs, with lines starting "- " shown as a list. Plain text only (no HTML). */
+function ReplyText({ text, error }: { text: string; error?: boolean }) {
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const item = /^[-•*]\s+/.test(line);
+    const last = blocks.at(-1);
+    if (last && last.list === item && item) last.lines.push(line.replace(/^[-•*]\s+/, ""));
+    else blocks.push({ list: item, lines: [item ? line.replace(/^[-•*]\s+/, "") : line] });
+  }
+  return (
+    <div data-reply className={cn("space-y-2 text-sm leading-relaxed", error ? "text-destructive" : "text-ink")}>
+      {blocks.map((b, i) =>
+        b.list ? (
+          <ul key={i} className="space-y-1.5 border-l-2 border-crimson/40 pl-3">
+            {b.lines.map((l, j) => (
+              <li key={j}>{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>{b.lines[0]}</p>
+        ),
+      )}
+    </div>
   );
 }

@@ -29,7 +29,30 @@ import type { AssistantRequest, AssistantResponse } from "./types";
 
 const MAX_COMPARE = 4;
 
+// Recent answers, so repeating a question (as in a demo) costs no AI quota.
+// Keyed by user, what they can see, the question and the current view.
+const CACHE_MS = 10 * 60_000;
+const cache = new Map<string, { at: number; value: AssistantResponse }>();
+
 export async function runAssistant(
+  req: AssistantRequest,
+  user: User,
+  listings: Listing[],
+  d: FilterDefaults,
+): Promise<AssistantResponse> {
+  const visible = listings.filter((l) => !l.locked).length;
+  const cacheKey = JSON.stringify([user.id, visible, user.mandate, req.message.toLowerCase(), req.current]);
+  const hit = cache.get(cacheKey);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = await answer(req, user, listings, d);
+  if (value.source === "ai") {
+    cache.set(cacheKey, { at: Date.now(), value });
+    if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  }
+  return value;
+}
+
+async function answer(
   req: AssistantRequest,
   user: User,
   listings: Listing[],
@@ -72,15 +95,22 @@ export async function runAssistant(
     total: results.length,
     lockedInResults,
     lockedHiddenByDetailFilters: lockedHidden,
-    mandateFits: user.role === "investor" && user.mandate ? open.filter((l) => l.fits).length : null,
+    // Only mentioned when some results fit (a "0 fit" note on every answer is noise).
+    mandateFits: user.role === "investor" && user.mandate ? open.filter((l) => l.fits).length || null : null,
     opening: href.startsWith("/compare") ? "compare view" : "portal results",
     note,
-    rows: open.slice(0, intent.action === "answer" ? 12 : 8).map((l) => row(l.property, l.fits)),
+    rows: open
+      .slice(0, intent.action === "answer" ? 10 : 6)
+      .map((l) => row(l.property, l.fits, intent.action === "answer")),
   };
 
   // 3. Reply
   let reply: string | null = null;
-  if (source === "ai") reply = await respond(req, intent.action, facts);
+  if (source === "ai") {
+    reply = await respond(req, intent.action, { ...facts, note: "" });
+    // Notices the user must see are added by the app, not left to the AI's wording.
+    if (reply && note) reply = `${reply}\n\n${note}`;
+  }
   reply ??= templateReply(intent.action, facts, source === "fallback" && aiConfigured());
 
   return { reply, href, count: results.length, source };
@@ -125,7 +155,7 @@ filters (omit a key to leave it unset). Return the COMPLETE filter set after thi
       content: `CURRENT FILTERS: ${JSON.stringify(compactFilters(prev, d))}\n\nMESSAGE: ${req.message}`,
     },
   ];
-  const text = await chat(messages, { json: true, maxTokens: 1500 });
+  const text = await chat(messages, { job: "fast", json: true, maxTokens: 1500, effort: "medium" });
   if (!text) return null;
   try {
     const raw = JSON.parse(text) as { action?: unknown; filters?: Record<string, unknown> };
@@ -168,25 +198,24 @@ async function respond(req: AssistantRequest, action: Intent["action"], facts: F
   const system = `You are the assistant in Knight Frank's private investment portal, writing for professional property investors.
 Answer the user's message using ONLY the DATA below. The listings in DATA are the complete search results the app found; the portal is already showing them.
 Rules:
-- Never invent properties, figures, tenants or facts. Quote figures exactly as given. If something isn't in DATA, say it isn't stated.
+- Never invent properties, figures, tenants or facts. Copy figures character for character as given in DATA (write "€74m", not "€74 m"). If something isn't in DATA, say it isn't stated.
 - A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
 - "Off-market" deals (lockedInResults / lockedHiddenByDetailFilters) are confidential: you only know how many there are. Say they need an NDA; never guess their details.
-- If mandateFits is a number, say how many results fit the investor's mandate.
+- If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
 - If total is 0, say nothing matches and suggest which filter to relax.
-- If "note" is set, include it.
-- Plain text, 2 to 4 short sentences (a comparison may use up to 4 short lines). No markdown headings, no bold, no emojis. British English.
+- Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
 - ${action === "compare" ? "The compare view is opening with the deals listed; briefly say how they differ on yield and price." : action === "answer" ? "Answer the question directly from the rows." : "Summarise what was found; name up to 3 standout deals with their yield and price."}`;
   return chat(
     [
       { role: "system", content: system },
       { role: "user", content: `MESSAGE: ${req.message}\n\nDATA: ${JSON.stringify(facts)}` },
     ],
-    { maxTokens: 1500 },
+    { job: "smart", maxTokens: 900, effort: "low" },
   );
 }
 
-/** One listing as the AI sees it: published facts only. */
-function row(p: Property, fits: boolean) {
+/** One listing as the AI sees it: published facts only (the summary only when a question needs it). */
+function row(p: Property, fits: boolean, withSummary = false) {
   return {
     name: p.name,
     location: `${placeName(p)} (${regionLabel(p.region)})`,
@@ -201,7 +230,7 @@ function row(p: Property, fits: boolean) {
     tenure: p.tenure,
     wault: p.wault ? `${p.wault} years` : "Not stated",
     fitsMandate: fits,
-    summary: p.summary?.slice(0, 220),
+    summary: withSummary ? p.summary?.slice(0, 220) : undefined,
     data: p.isSample ? "sample" : "Knight Frank tracker",
   };
 }

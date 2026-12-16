@@ -9,7 +9,14 @@ import "server-only";
 
 export type LlmMessage = { role: "system" | "user" | "assistant"; content: string };
 
-type Provider = { name: string; url: string; key: string; model: string };
+/**
+ * Two jobs, two models. "fast" turns a question into filters (a small JSON
+ * task); "smart" writes the reply. On Groq's free tier each model has its own
+ * allowance (about 100 requests a day and 8,000 tokens a minute), so splitting
+ * the work doubles how many questions the demo can answer.
+ */
+export type Job = "fast" | "smart";
+type Provider = { name: string; url: string; key: string; models: Record<Job, string> };
 
 function provider(): Provider | null {
   const key = process.env.GROQ_API_KEY;
@@ -18,7 +25,10 @@ function provider(): Provider | null {
     name: "groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key,
-    model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+    models: {
+      fast: process.env.GROQ_FAST_MODEL || "openai/gpt-oss-20b",
+      smart: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+    },
   };
 }
 
@@ -29,27 +39,39 @@ export const aiConfigured = () => provider() !== null;
  * Returns null on any failure (no key, network, rate limit, timeout), and the
  * caller falls back to the built-in parser. Never throws.
  */
-export async function chat(messages: LlmMessage[], opts: { json?: boolean; maxTokens?: number } = {}) {
+export async function chat(
+  messages: LlmMessage[],
+  opts: { job: Job; json?: boolean; maxTokens?: number; effort?: "low" | "medium" },
+) {
   const p = provider();
   if (!p) return null;
+  const model = p.models[opts.job];
   try {
     const res = await fetch(p.url, {
       method: "POST",
       headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: p.model,
+        model,
         messages,
         temperature: 0,
         max_completion_tokens: opts.maxTokens ?? 1200,
+        // gpt-oss models "think" before answering; less thinking = fewer tokens used.
+        ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: opts.effort ?? "low" } : {}),
         ...(opts.json ? { response_format: { type: "json_object" } } : {}),
       }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
-      console.error(`[assistant] ${p.name} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      console.error(`[assistant] ${p.name} ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
       return null;
     }
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string } }[];
+      usage?: { total_tokens?: number };
+    };
+    if (process.env.NODE_ENV !== "production" || process.env.ASSISTANT_DEBUG) {
+      console.info(`[assistant] ${model} (${opts.job}): ${data.usage?.total_tokens ?? "?"} tokens`);
+    }
     const text = data.choices?.[0]?.message?.content?.trim();
     return text || null;
   } catch (e) {
