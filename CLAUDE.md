@@ -180,7 +180,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Data | Knight Frank sample dataset → cleaned to `data/properties.json` (or SQLite) |
 | AI | Anthropic Claude or OpenAI via a Next.js API route, function calling |
 | Auth | NextAuth credentials provider (or signed cookie) + middleware route protection; demo users in `data/users.json` |
-| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookie per user for NDA status** (so the server can unlock confidential details; Edwin approved Phase 6) |
+| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookie per user for NDA status** (so the server can unlock confidential details; changed from local storage in Phase 6, see NOTES.md) |
 | Hosting | **Vercel**, code on **GitHub** |
 
 Suggested structure:
