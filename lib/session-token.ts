@@ -6,6 +6,8 @@ import type { Role } from "./types";
 
 export const SESSION_COOKIE = "kf_session";
 export const SESSION_HOURS = 8;
+/** "Keep me signed in" on the sign-in page. */
+export const REMEMBER_DAYS = 30;
 
 export type SessionPayload = {
   userId: string;
@@ -23,11 +25,11 @@ export function getKey() {
   return new TextEncoder().encode(secret);
 }
 
-export async function signSession(payload: SessionPayload) {
+export async function signSession(payload: SessionPayload, hours = SESSION_HOURS) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_HOURS}h`)
+    .setExpirationTime(`${hours}h`)
     .sign(getKey());
 }
 

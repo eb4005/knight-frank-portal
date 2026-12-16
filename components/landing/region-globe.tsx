@@ -1,38 +1,48 @@
 "use client";
 
 import type { GlobeInstance } from "globe.gl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { REGION_POINTS } from "@/lib/region-geo";
-import { REGIONS, type RegionId } from "@/lib/taxonomy";
+import type { RegionId } from "@/lib/taxonomy";
 
-type Marker = { id: RegionId; label: string; lat: number; lng: number; count: number; inMandate: boolean };
+export type RegionStat = {
+  id: RegionId;
+  label: string;
+  count: number;
+  /** Average published net initial yield of the visible listings, if any. */
+  avgYield: number | null;
+  inMandate: boolean;
+};
+
+type Marker = RegionStat & { lat: number; lng: number };
 
 /**
- * Understated 3D globe: dotted country outlines on navy, one marker per region.
- * Rotates slowly, stops while the pointer is over it, and glides to a region
- * when its marker (or the matching region row) is selected.
+ * Understated 3D globe: dotted continents on charcoal, one crimson marker per
+ * region. Rotates slowly (stops while the pointer is over it, and when motion
+ * is reduced). Hovering a marker shows a tooltip; clicking selects the region,
+ * and the globe turns to whichever region is selected. Only the selected or
+ * hovered region shows a label, so labels never overlap.
  * Loaded only in the browser (WebGL); the region list is the accessible fallback.
  */
 export function RegionGlobe({
-  counts,
-  mandateRegions,
-  active,
-  focus,
+  stats,
+  selected,
+  hovered,
   onHover,
   onSelect,
 }: {
-  counts: Partial<Record<RegionId, number>>;
-  mandateRegions: RegionId[];
-  /** Region to highlight. */
-  active: RegionId | null;
-  /** Region to turn the globe towards (from the list, not from globe hover). */
-  focus: RegionId | null;
+  stats: RegionStat[];
+  selected: RegionId | null;
+  hovered: RegionId | null;
   onHover: (id: RegionId | null) => void;
   onSelect: (id: RegionId) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeInstance | null>(null);
   const markerEls = useRef(new Map<RegionId, HTMLElement>());
+  const [tip, setTip] = useState<{ m: Marker; x: number; y: number } | null>(null);
+  // Set once the globe (and its markers) exist, so the effects below re-run then.
+  const [ready, setReady] = useState(false);
   // Keep the latest callbacks without re-creating the globe.
   const handlers = useRef({ onHover, onSelect });
   useEffect(() => {
@@ -45,12 +55,9 @@ export function RegionGlobe({
     if (!el) return;
     let disposed = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const markers: Marker[] = REGIONS.flatMap((r) => {
-      const pt = REGION_POINTS[r.id];
-      return pt
-        ? [{ id: r.id, label: r.label, ...pt, count: counts[r.id] ?? 0, inMandate: mandateRegions.includes(r.id) }]
-        : [];
+    const markers: Marker[] = stats.flatMap((s) => {
+      const pt = REGION_POINTS[s.id];
+      return pt ? [{ ...s, ...pt }] : [];
     });
 
     (async () => {
@@ -65,49 +72,46 @@ export function RegionGlobe({
         .height(el.clientHeight)
         .backgroundColor("rgba(0,0,0,0)")
         .showAtmosphere(true)
-        .atmosphereColor("#8fb3e8")
-        .atmosphereAltitude(0.14)
+        .atmosphereColor("#cfcfcb")
+        .atmosphereAltitude(0.1)
         // Dotted continents read as "global network" without satellite imagery.
         .hexPolygonsData(countries.features)
         .hexPolygonResolution(3)
-        .hexPolygonMargin(0.45)
+        .hexPolygonMargin(0.5)
         .hexPolygonUseDots(true)
-        .hexPolygonColor(() => "rgba(255,255,255,0.55)")
+        .hexPolygonColor(() => "rgba(240,240,236,0.5)")
         .htmlElementsData(markers)
         .htmlLat((d) => (d as Marker).lat)
         .htmlLng((d) => (d as Marker).lng)
-        .htmlAltitude(0.02)
+        .htmlAltitude(0.015)
         .htmlElement((d) => buildMarker(d as Marker))
         .htmlElementVisibilityModifier((node, visible) => {
           node.style.opacity = visible ? "1" : "0";
           node.style.pointerEvents = visible ? "auto" : "none";
         })
-        .pointOfView({ lat: 22, lng: 25, altitude: 2.0 });
+        .pointOfView({ lat: 30, lng: 20, altitude: 2.1 });
 
-      // Navy globe surface.
+      // Charcoal globe surface.
       const material = globe.globeMaterial() as unknown as {
         color: { set: (c: string) => void };
         emissive?: { set: (c: string) => void };
         shininess?: number;
       };
-      material.color.set("#12325c");
-      material.emissive?.set("#0b1f3a");
-      if (material.shininess !== undefined) material.shininess = 4;
+      material.color.set("#2c2f2b");
+      material.emissive?.set("#181a18");
+      if (material.shininess !== undefined) material.shininess = 2;
 
       const controls = globe.controls();
       controls.enableZoom = false; // never hijack page scrolling
       controls.autoRotate = !reduceMotion;
-      controls.autoRotateSpeed = 0.35;
-
-      // Pause rotation while the pointer is over the globe.
+      controls.autoRotateSpeed = 0.3;
       el.addEventListener("pointerenter", () => (controls.autoRotate = false));
       el.addEventListener("pointerleave", () => (controls.autoRotate = !reduceMotion));
 
       const resize = new ResizeObserver(() => globe.width(el.clientWidth).height(el.clientHeight));
       resize.observe(el);
-
       globeRef.current = globe;
-      // Store cleanup on the element for the unmount handler below.
+      setReady(true);
       (el as HTMLDivElement & { _cleanup?: () => void })._cleanup = () => {
         resize.disconnect();
         globe._destructor();
@@ -118,22 +122,24 @@ export function RegionGlobe({
       const node = document.createElement("button");
       node.type = "button";
       node.className = "kf-globe-marker";
-      node.dataset.mandate = String(d.inMandate);
-      node.setAttribute("aria-label", `${d.label}: ${d.count} opportunities`);
-      node.innerHTML = `<span class="kf-dot"></span><span class="kf-pill"><span>${d.label}</span><b>${d.count}</b></span>`;
-      node.addEventListener("pointerenter", () => handlers.current.onHover(d.id));
-      node.addEventListener("pointerleave", () => handlers.current.onHover(null));
-      node.addEventListener("click", () => {
-        // Glide in towards the region, then hand over to the portal.
-        const globe = globeRef.current;
-        if (globe && !reduceMotion) {
-          globe.controls().autoRotate = false;
-          globe.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.4 }, 700);
-          setTimeout(() => handlers.current.onSelect(d.id), 650);
-        } else {
-          handlers.current.onSelect(d.id);
-        }
-      });
+      node.dataset.region = d.id;
+      node.setAttribute("aria-label", `${d.label}: ${d.count} opportunities. Select region.`);
+      node.innerHTML = `<span class="kf-dot"></span><span class="kf-label">${d.label} · ${d.count}</span>`;
+      const showTip = () => {
+        const box = el!.getBoundingClientRect();
+        const r = node.getBoundingClientRect();
+        setTip({ m: d, x: r.left - box.left + r.width / 2, y: r.top - box.top });
+        handlers.current.onHover(d.id);
+      };
+      const hideTip = () => {
+        setTip(null);
+        handlers.current.onHover(null);
+      };
+      node.addEventListener("pointerenter", showTip);
+      node.addEventListener("pointerleave", hideTip);
+      node.addEventListener("focus", showTip);
+      node.addEventListener("blur", hideTip);
+      node.addEventListener("click", () => handlers.current.onSelect(d.id));
       markerEls.current.set(d.id, node);
       return node;
     }
@@ -143,28 +149,42 @@ export function RegionGlobe({
       (el as HTMLDivElement & { _cleanup?: () => void })._cleanup?.();
       globeRef.current = null;
     };
-    // Counts/mandate are static for the page's lifetime.
+    // Stats are fixed for the page's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Highlight the active region's marker.
+  // Label the selected or hovered region (only one or two labels at a time).
   useEffect(() => {
-    markerEls.current.forEach((node, id) => node.classList.toggle("is-active", id === active));
-  }, [active]);
+    markerEls.current.forEach((node, id) => node.classList.toggle("is-active", id === selected || id === hovered));
+  }, [selected, hovered, ready]);
 
-  // Turn the globe towards a region picked in the list; resume rotation after.
+  // Turn the globe to the selected region.
   useEffect(() => {
     const globe = globeRef.current;
-    if (!globe) return;
+    const pt = selected ? REGION_POINTS[selected] : null;
+    if (!globe || !pt) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const pt = focus ? REGION_POINTS[focus] : null;
-    if (pt) {
-      globe.controls().autoRotate = false;
-      globe.pointOfView({ lat: pt.lat - 5, lng: pt.lng, altitude: 1.9 }, reduceMotion ? 0 : 900);
-    } else {
-      globe.controls().autoRotate = !reduceMotion;
-    }
-  }, [focus]);
+    globe.controls().autoRotate = false;
+    globe.pointOfView({ lat: pt.lat - 6, lng: pt.lng, altitude: 2.0 }, reduceMotion ? 0 : 900);
+  }, [selected, ready]);
 
-  return <div ref={containerRef} className="kf-globe h-full w-full" />;
+  return (
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="kf-globe h-full w-full" />
+      {tip && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 -translate-y-full rounded-lg bg-white px-3.5 py-3 text-xs text-ink shadow-[0_10px_30px_rgba(0,0,0,0.3)]"
+          style={{ left: tip.x, top: tip.y - 12 }}
+        >
+          <p className="font-heading text-base leading-tight">{tip.m.label}</p>
+          <p className="mt-1 text-muted-foreground">
+            {tip.m.count} opportunities
+            {tip.m.avgYield != null && ` · avg. NIY ${tip.m.avgYield.toFixed(2)}%`}
+          </p>
+          <p className="mt-1 font-medium text-crimson">Click to select</p>
+        </div>
+      )}
+    </div>
+  );
 }

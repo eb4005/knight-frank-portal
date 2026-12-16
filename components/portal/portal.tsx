@@ -38,10 +38,13 @@ export function Portal({
   listings,
   defaults,
   mandate,
+  userId,
 }: {
   listings: Listing[];
   defaults: FilterDefaults;
   mandate?: Mandate;
+  /** Investors: enables the save heart on cards. */
+  userId?: string;
 }) {
   const { filters: f, update } = useFilters(defaults);
 
@@ -63,19 +66,19 @@ export function Portal({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 gap-10 px-6">
-      {/* Desktop: filters stay in view while the results scroll. */}
-      <aside className="sticky top-16 -ml-2.5 hidden h-[calc(100dvh-4rem)] w-[17.25rem] shrink-0 overflow-y-auto py-8 pl-2.5 pr-1 lg:block">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-10 px-5 md:px-8 xl:px-12">
+      {/* Desktop: filters stay in view while the results scroll (68px = header height). */}
+      <aside className="sticky top-[68px] -ml-2.5 hidden h-[calc(100dvh-68px)] w-[17.25rem] shrink-0 overflow-y-auto py-8 pl-2.5 pr-1 lg:block">
         {panel}
       </aside>
 
       <section className="min-w-0 flex-1 py-8" aria-labelledby="results-title">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               Opportunities
             </p>
-            <h1 id="results-title" className="mt-2 text-3xl text-brand-navy md:text-4xl">
+            <h1 id="results-title" className="mt-2 text-3xl text-ink md:text-[40px] md:leading-tight">
               {title(f)}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
@@ -93,7 +96,7 @@ export function Portal({
                   <SlidersHorizontal className="size-4" />
                   Filters
                   {chips.length > 0 && (
-                    <span className="ml-0.5 rounded-full bg-brand-navy px-1.5 text-[11px] text-white">
+                    <span className="ml-0.5 rounded-full bg-ink px-1.5 text-[11px] text-white">
                       {chips.length}
                     </span>
                   )}
@@ -107,7 +110,7 @@ export function Portal({
                 <div className="flex-1 p-5 pt-6">{panel}</div>
                 <div className="sticky bottom-0 border-t bg-white p-4">
                   <SheetClose asChild>
-                    <Button className="w-full bg-brand-navy hover:bg-brand-navy/90">
+                    <Button size="lg" className="w-full">
                       Show {results.length} {results.length === 1 ? "result" : "results"}
                     </Button>
                   </SheetClose>
@@ -120,7 +123,7 @@ export function Portal({
               <select
                 value={f.sort}
                 onChange={(e) => update({ sort: e.target.value as SortId })}
-                className="h-9 rounded-md border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy"
+                className="h-9 rounded-lg border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
               >
                 {sorts.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -135,9 +138,9 @@ export function Portal({
         {chips.length > 0 && <Chips chips={chips} update={update} />}
 
         {results.length > 0 ? (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((l, i) => (
-              <ListingCard key={listingId(l)} listing={l} priority={i < 3} />
+              <ListingCard key={listingId(l)} listing={l} priority={i < 3} userId={userId} />
             ))}
           </div>
         ) : (
@@ -260,17 +263,17 @@ function Chips({ chips, update }: { chips: Chip[]; update: UpdateFilters }) {
           type="button"
           onClick={() => update(c.clear)}
           aria-label={`Remove filter: ${c.label}`}
-          className="group inline-flex items-center gap-1.5 rounded-full border border-brand-navy/15 bg-white py-1 pl-3 pr-2 text-xs font-medium text-brand-navy transition-colors hover:border-brand-red/40"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white py-1 pl-3 pr-2 text-xs font-medium text-ink transition-colors hover:border-crimson/40"
         >
           {c.label}
-          <X className="size-3.5 text-muted-foreground transition-colors group-hover:text-brand-red" />
+          <X className="size-3.5 text-muted-foreground transition-colors group-hover:text-crimson" />
         </button>
       ))}
       {chips.length > 1 && (
         <button
           type="button"
           onClick={() => update(CLEARED)}
-          className="px-2 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-brand-red hover:underline"
+          className="px-2 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-crimson hover:underline"
         >
           Clear all
         </button>
@@ -282,10 +285,10 @@ function Chips({ chips, update }: { chips: Chip[]; update: UpdateFilters }) {
 function EmptyState({ onClear }: { onClear: () => void }) {
   return (
     <div className="mt-6 flex flex-col items-center rounded-lg border border-dashed bg-white px-6 py-16 text-center">
-      <span className="flex size-11 items-center justify-center rounded-full bg-brand-stone">
-        <SearchX className="size-5 text-brand-navy" />
+      <span className="flex size-11 items-center justify-center rounded-full bg-warm-2">
+        <SearchX className="size-5 text-ink" />
       </span>
-      <h2 className="mt-4 font-heading text-xl text-brand-navy">No opportunities match</h2>
+      <h2 className="mt-4 font-heading text-xl text-ink">No opportunities match</h2>
       <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
         Try removing a filter, or widen the price or yield range. Your Knight Frank
         advisor can also tell you about deals not yet on the platform.

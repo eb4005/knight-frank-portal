@@ -39,12 +39,12 @@ export function FilterPanel({
   return (
     <div className="space-y-7">
       <div className="flex items-center justify-between">
-        <h2 className="font-sans text-sm font-semibold text-brand-navy">Filters</h2>
+        <h2 className="font-sans text-sm font-semibold text-ink">Filters</h2>
         {activeCount > 0 && (
           <button
             type="button"
             onClick={() => update(CLEARED)}
-            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-brand-red hover:underline"
+            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-crimson hover:underline"
           >
             Clear all
           </button>
@@ -115,7 +115,7 @@ export function FilterPanel({
             aria-label="Currency for price and income filters"
             value={f.ccy}
             onChange={(e) => update({ ccy: e.target.value as Currency }, "replace")}
-            className="rounded border-0 bg-transparent py-0 pr-1 text-xs font-medium text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy"
+            className="rounded border-0 bg-transparent py-0 pr-1 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-ink"
           >
             {FILTER_CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
@@ -163,7 +163,7 @@ export function FilterPanel({
       </Section>
 
       <Section title="Tenure">
-        <div className="grid grid-cols-3 rounded-md border bg-white p-0.5 text-xs">
+        <div className="grid grid-cols-3 rounded-lg border bg-white p-0.5 text-xs">
           {([undefined, "freehold", "leasehold"] as const).map((t) => (
             <button
               key={t ?? "any"}
@@ -173,8 +173,8 @@ export function FilterPanel({
               className={cn(
                 "rounded px-2 py-1.5 font-medium capitalize transition-colors",
                 f.tenure === t
-                  ? "bg-brand-navy text-white"
-                  : "text-muted-foreground hover:text-brand-navy",
+                  ? "bg-crimson text-white"
+                  : "text-muted-foreground hover:text-ink",
               )}
             >
               {t ?? "Any"}
@@ -213,7 +213,7 @@ export function FilterPanel({
 }
 
 const SELECT =
-  "h-9 w-full rounded-md border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy";
+  "h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
 
 function Section({
   title,
@@ -256,7 +256,7 @@ function OptionList<T extends string>({
   onSelect: (ids: T[]) => void;
 }) {
   const row =
-    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors";
+    "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors";
   return (
     <ul className="-mx-2.5 space-y-0.5">
       <li>
@@ -284,7 +284,7 @@ function OptionList<T extends string>({
               <span className="flex-1">{o.label}</span>
               {o.mandate && (
                 <span
-                  className="size-1.5 rounded-full bg-brand-red"
+                  className="size-1.5 rounded-full bg-ink/60"
                   title="In your mandate"
                   aria-label="In your mandate"
                 />
@@ -298,8 +298,9 @@ function OptionList<T extends string>({
   );
 }
 
-const ACTIVE = "bg-brand-navy font-medium text-white";
-const IDLE = "text-foreground/80 hover:bg-brand-navy/[0.06] hover:text-brand-navy";
+// Active rows: warm background with a crimson bar (crimson marks active states).
+const ACTIVE = "bg-warm font-medium text-ink shadow-[inset_3px_0_0_var(--crimson)]";
+const IDLE = "text-foreground/80 hover:bg-warm-2 hover:text-ink";
 
 function Count({ n }: { n: number }) {
   return <span className="min-w-5 text-right text-xs tabular-nums opacity-70">{n}</span>;
@@ -337,14 +338,14 @@ function TextInput({ value, onCommit }: { value: string; onCommit: (v: string) =
         placeholder="Name, city, country or type"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-9 w-full rounded-md border bg-white pl-8 pr-8 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full rounded-lg border bg-white pl-8 pr-8 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button
           type="button"
           aria-label="Clear search"
           onClick={() => setText("")}
-          className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-brand-navy"
+          className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-ink"
         >
           <X className="size-3.5" />
         </button>
@@ -387,7 +388,7 @@ function NumberInput({
         placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-9 w-full rounded-md border bg-white pl-2.5 pr-8 text-sm tabular-nums placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-9 w-full rounded-lg border bg-white pl-2.5 pr-8 text-sm tabular-nums placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
         {suffix}

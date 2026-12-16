@@ -31,7 +31,7 @@ export async function login(
     return { error: "Email or password is incorrect.", email };
   }
 
-  await createSession(user);
+  await createSession(user, formData.get("remember") === "on");
   redirect(homeFor(user.role));
 }
 

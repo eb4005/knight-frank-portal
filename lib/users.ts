@@ -1,6 +1,7 @@
 import "server-only";
 import { scryptSync, timingSafeEqual } from "node:crypto";
 import usersData from "@/data/users.json";
+import { assetClassLabel, regionLabel } from "./taxonomy";
 import type { User, UserRecord } from "./types";
 
 // Demo user store. In production this would be a database plus an identity provider.
@@ -35,13 +36,21 @@ export function verifyCredentials(email: string, password: string): User | null 
 
 /** Demo accounts shown on the login page (prototype only). */
 export function listDemoAccounts() {
-  return users.map(({ email, name, role, organisation }) => ({
+  return users.map(({ email, name, role, organisation, title, mandate }) => ({
     email,
     name,
     role,
-    organisation,
+    // One line under the name: the investor's firm and focus, or the staff title.
+    detail:
+      role === "investor" && mandate
+        ? `${organisation} · ${mandate.regions.map(regionLabel).join(" & ")} ${mandate.assetClasses
+            .map((a) => assetClassLabel(a, true).toLowerCase())
+            .join(", ")}`
+        : title,
   }));
 }
+
+export type DemoAccount = ReturnType<typeof listDemoAccounts>[number];
 
 export function listClientsOf(advisorId: string): User[] {
   return users.filter((u) => u.advisorId === advisorId).map(toUser);

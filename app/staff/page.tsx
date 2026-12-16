@@ -1,4 +1,7 @@
+import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
+import { PageBar } from "@/components/page-bar";
+import { PageIntro } from "@/components/page-intro";
 import { requireUser } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
@@ -14,55 +17,67 @@ export default async function StaffHome() {
   return (
     <>
       <AppHeader user={user} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          {ROLE_LABEL[user.role]}
-        </p>
-        <h1 className="mt-3 text-4xl text-brand-navy">
-          {user.role === "admin" ? "Platform dashboard" : "Your clients"}
-        </h1>
+      <PageBar
+        crumbs={[{ label: user.role === "admin" ? "Overview" : "Clients" }]}
+      />
+      <main className="flex-1 bg-white">
+        <div className="mx-auto w-full max-w-[1440px] px-5 py-12 md:px-8 xl:px-12">
+          <PageIntro
+            eyebrow={ROLE_LABEL[user.role]}
+            title={
+              user.role === "admin" ? "Platform dashboard" : "Your clients"
+            }
+          />
 
-        <section className="mt-10">
-          <h2 className="text-xl text-brand-navy">
-            {user.role === "admin" ? "All investors" : "Assigned investors"}
-          </h2>
-          <div className="mt-4 overflow-hidden rounded-lg border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-secondary text-xs uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="px-5 py-3 font-medium">Investor</th>
-                  <th className="px-5 py-3 font-medium">Organisation</th>
-                  <th className="hidden px-5 py-3 font-medium md:table-cell">Mandate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {clients.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-5 py-4">
-                      <p className="font-medium">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">{c.title}</p>
-                    </td>
-                    <td className="px-5 py-4">{c.organisation}</td>
-                    <td className="hidden px-5 py-4 text-muted-foreground md:table-cell">
-                      {c.mandate &&
-                        [
-                          ...c.mandate.regions.map(regionLabel),
-                          ...c.mandate.assetClasses.map((a) => assetClassLabel(a, true)),
-                        ].join(" · ")}
-                    </td>
+          <section className="mt-10">
+            <h2 className="text-2xl text-ink">
+              {user.role === "admin" ? "All investors" : "Assigned investors"}
+            </h2>
+            <div className="mt-5 overflow-hidden rounded-panel border border-line">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-warm-2 text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-5 py-3 font-medium">Investor</th>
+                    <th className="px-5 py-3 font-medium">Organisation</th>
+                    <th className="hidden px-5 py-3 font-medium md:table-cell">
+                      Mandate
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {clients.map((c) => (
+                    <tr key={c.id}>
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-ink">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.title}
+                        </p>
+                      </td>
+                      <td className="px-5 py-4">{c.organisation}</td>
+                      <td className="hidden px-5 py-4 text-muted-foreground md:table-cell">
+                        {c.mandate &&
+                          [
+                            ...c.mandate.regions.map(regionLabel),
+                            ...c.mandate.assetClasses.map((a) =>
+                              assetClassLabel(a, true),
+                            ),
+                          ].join(" · ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-        <p className="mt-10 text-sm text-muted-foreground">
-          Client activity, enquiries, NDA approvals
-          {user.role === "admin" ? " and property management" : ""} are coming
-          in a later build.
-        </p>
+          <p className="mt-10 text-sm text-muted-foreground">
+            Client activity, enquiries, NDA approvals
+            {user.role === "admin" ? " and property management" : ""} are coming
+            in a later build.
+          </p>
+        </div>
       </main>
+      <AppFooter />
     </>
   );
 }

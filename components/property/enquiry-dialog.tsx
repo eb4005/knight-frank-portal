@@ -39,7 +39,7 @@ export function EnquiryDialog({
     <Dialog>
       <DialogTrigger asChild>
         {variant === "primary" ? (
-          <Button size="lg" className="w-full bg-brand-red px-4 text-white hover:bg-brand-red/90">
+          <Button size="lg" className="w-full px-4">
             <MessageSquare className="size-4" /> Speak to Knight Frank
           </Button>
         ) : (
@@ -52,11 +52,11 @@ export function EnquiryDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="rounded-panel sm:max-w-md">
         {state?.ok ? (
           <div className="flex flex-col items-center py-4 text-center">
-            <CheckCircle2 className="size-10 text-brand-navy" />
-            <DialogTitle className="mt-4 font-heading text-xl text-brand-navy">
+            <CheckCircle2 className="size-10 text-ink" />
+            <DialogTitle className="mt-4 font-heading text-xl text-ink">
               Enquiry sent
             </DialogTitle>
             <DialogDescription className="mt-2">
@@ -69,14 +69,14 @@ export function EnquiryDialog({
                 Direct line: <span className="text-foreground">{state.advisor.phone}</span>
               </p>
             )}
-            <p className="mt-4 rounded bg-brand-stone px-2.5 py-1 font-mono text-xs text-brand-navy">
+            <p className="mt-4 rounded bg-warm-2 px-2.5 py-1 font-mono text-xs text-ink">
               Reference {state.reference}
             </p>
           </div>
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="font-heading text-xl text-brand-navy">
+              <DialogTitle className="font-heading text-xl text-ink">
                 Speak to Knight Frank
               </DialogTitle>
               <DialogDescription>
@@ -90,9 +90,9 @@ export function EnquiryDialog({
                 {TOPICS.map((t) => (
                   <label
                     key={t.id}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-checked:border-brand-navy has-checked:bg-brand-navy/[0.04]"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm has-checked:border-ink has-checked:bg-ink/[0.04]"
                   >
-                    <input type="checkbox" name="topic" value={t.id} className="size-4 accent-brand-navy" />
+                    <input type="checkbox" name="topic" value={t.id} className="size-4 accent-crimson" />
                     {t.label}
                   </label>
                 ))}
@@ -104,11 +104,11 @@ export function EnquiryDialog({
                   rows={3}
                   maxLength={2000}
                   placeholder="e.g. Is the vendor open to a portfolio deal?"
-                  className="w-full resize-none rounded-md border bg-white px-3 py-2 text-sm placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy"
+                  className="w-full resize-none rounded-lg border border-line bg-white px-3 py-2 text-sm placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson"
                 />
               </label>
               {state && !state.ok && (
-                <p className="text-sm text-brand-red" role="status">
+                <p className="text-sm text-destructive" role="status">
                   {state.error}
                 </p>
               )}
@@ -116,7 +116,7 @@ export function EnquiryDialog({
                 type="submit"
                 size="lg"
                 disabled={pending}
-                className="w-full bg-brand-navy px-4 text-white hover:bg-brand-navy/90"
+                className="w-full px-4"
               >
                 {pending && <Loader2 className="size-4 animate-spin" />}
                 Send enquiry

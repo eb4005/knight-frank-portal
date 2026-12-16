@@ -154,11 +154,11 @@ Example queries that must work:
 
 Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, intuitive, international, premium, branded.** It should feel like a premium institutional investment platform, closer to Bloomberg / private banking than a property portal.
 
-- Follow **Knight Frank brand identity** (colours, typography, logo) from the examples Knight Frank provides. Until they arrive, use a neutral navy/white palette with one restrained accent and swap later via design tokens. If the brand font is unavailable, use the closest free equivalent and note it.
+- **"Capital Access" design (adopted 2026-12-16, from Knight Frank's logo and Edwin's mockup):** charcoal `#202320`, crimson `#D0103A` (hover `#B00D31`), warm greys `#EFEFEB`/`#F7F7F4`, lines `#E6E6E1`. Crimson only for primary buttons, links, active states, region markers and the NDA lock; figures stay charcoal. Source Serif 4 (400) headings, Inter body, tabular numbers. Corners 8px on controls, 16px on panels/cards. Real logo in `components/brand/logo.tsx`. Footer: "Prototype built for Knight Frank technical assessment · Sample data".
 - **Edwin's rule: keep it simple.** Professional, user-friendly and polished, but **minimal animation and 3D**: only gentle fades and hover states (under 0.3s, never blocking). Build the landing with region cards first; the globe is optional and decided only after the core works.
 - **Login:** one shared login page for all roles. The role is stored on the user record (never inferred from the email). A signed session cookie carries the user id and role; server-side checks protect every route; after login, users are redirected by role (investor → landing, advisor/admin → staff dashboard). Add one-click demo account buttons and a "Knight Frank staff sign in (SSO)" link showing the production journey.
 - Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
-- **3D only on the landing page:** an understated globe (dark navy, fine country outlines, slow rotation that stops on hover, gold/white region markers with counts; click → camera glides → route to portal). No satellite imagery.
+- **3D only on the landing page:** an understated globe (charcoal, fine country dots, slow rotation that stops on hover, crimson region markers with a hover tooltip; click selects the region and the globe turns to it, then "Explore" opens the portal). No satellite imagery.
   - **UK** must be a separate marker from **Europe** (avoid overlap/click conflicts).
   - **Rest of the World** is a button, not a pin.
   - Region **cards** beside or below the globe are the fast, accessible alternative (keyboard, mobile).
@@ -176,11 +176,11 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Styling | **Tailwind CSS + shadcn/ui**, Lucide icons |
 | Animation | **Framer Motion** |
 | Globe | **globe.gl** (three.js), client-only dynamic import |
-| Map view | Leaflet + OpenStreetMap (or Mapbox if a token is provided) |
+| Map view | Leaflet + OpenStreetMap tiles (property page map; portal map view not built yet) |
 | Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
 | AI | Anthropic Claude or OpenAI via a Next.js API route, function calling |
 | Auth | NextAuth credentials provider (or signed cookie) + middleware route protection; demo users in `data/users.json` |
-| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookie per user for NDA status** (so the server can unlock confidential details; changed from local storage in Phase 6, see NOTES.md) |
+| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookies per user for NDA status and the edited mandate** (so the server can trust them; see NOTES.md) |
 | Hosting | **Vercel**, code on **GitHub** |
 
 Suggested structure:
@@ -260,7 +260,7 @@ Always keep a deployed, working version. Never leave the app broken between phas
 
 ## 13. Open items
 - [x] Knight Frank sample dataset: received 2026-12-16 as a 23-page PDF (UK only). Imported as real UK listings; other regions stay fictional placeholders, as Knight Frank suggested. See NOTES.md.
-- [ ] Knight Frank brand examples (colours, fonts, logo): logo SVG received; redesign ("Capital Access") pending Edwin's go-ahead
+- [x] Knight Frank brand: logo SVG received; "Capital Access" redesign built 2026-12-16/17 (see NOTES.md)
 - [x] Property images: UK photos from the KF PDF; other regions CC0 stock labelled as samples
 - [ ] Display currency preference
 - [ ] AI provider and API key

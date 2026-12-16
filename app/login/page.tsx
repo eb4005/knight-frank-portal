@@ -1,87 +1,75 @@
 import type { Metadata } from "next";
-import { Wordmark } from "@/components/brand/wordmark";
+import Image from "next/image";
+import { ProductMark } from "@/components/app-header";
+import { getProperties } from "@/lib/properties";
+import { ASSET_CLASSES, REGIONS } from "@/lib/taxonomy";
 import { listDemoAccounts } from "@/lib/users";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in | Knight Frank Investment Portal" };
+export const metadata: Metadata = { title: "Sign in | Knight Frank Capital Access" };
 
+// Sign-in: a full-screen property photo with a slow zoom, the pitch and three
+// live figures on the left, and a floating sign-in panel on the right.
 export default function LoginPage() {
-  return (
-    <main className="grid flex-1 lg:grid-cols-[1.1fr_1fr]">
-      {/* Brand panel: a band on mobile, the left half on desktop */}
-      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-navy px-8 py-8 text-white lg:px-14 lg:py-12">
-        <GridLines />
-        <Wordmark inverted className="relative" />
+  const stats = [
+    { value: getProperties().length, label: "Live opportunities" },
+    { value: REGIONS.length, label: "Global regions" },
+    { value: ASSET_CLASSES.length, label: "Asset classes" },
+  ];
 
-        <div className="relative my-10 hidden max-w-lg lg:block">
-          <p className="mb-5 text-xs font-medium uppercase tracking-[0.22em] text-white/50">
-            Global Investment Portal
+  return (
+    <main className="relative flex min-h-svh flex-1 flex-col overflow-hidden bg-ink text-white">
+      {/* Background photo: EQ, Bristol, a real listing from the Knight Frank tracker */}
+      <div aria-hidden className="kf-slow-zoom absolute inset-0">
+        <Image src="/images/kf/p06-1.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+      </div>
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,22,20,0.94)_0%,rgba(20,22,20,0.78)_45%,rgba(20,22,20,0.45)_100%)]"
+      />
+
+      <div className="relative flex items-center justify-between px-6 pt-6 md:px-14 md:pt-8">
+        <ProductMark tone="white" />
+        <span className="hidden text-[13px] text-white/75 sm:inline">Need help? Contact your advisor</span>
+      </div>
+
+      <div className="relative mx-auto grid w-full max-w-[1440px] flex-1 items-center gap-10 px-6 py-10 md:px-14 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16">
+        <div className="max-w-[620px] self-end lg:pb-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/70">
+            Private investor portal · By invitation
           </p>
-          <h1 className="text-5xl leading-[1.1]">
+          <h1 className="mt-4 text-4xl leading-[1.04] md:text-[56px]">
             Commercial real estate opportunities, privately curated.
           </h1>
-          <p className="mt-6 text-base leading-relaxed text-white/65">
-            Discover, analyse and act on investment opportunities across the
-            Knight Frank international network, all in one secure place.
+          <p className="mt-5 max-w-[480px] text-base leading-relaxed text-white/80">
+            Institutional-grade investments across eight global regions, matched to your mandate
+            and released under NDA.
           </p>
-          <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
-            {[
-              ["8", "Global regions"],
-              ["6", "Asset classes"],
-              ["NDA", "Protected access"],
-            ].map(([value, label]) => (
-              <div key={label}>
-                <dt className="sr-only">{label}</dt>
-                <dd className="font-heading text-3xl">{value}</dd>
-                <dd className="mt-1 text-xs text-white/50">{label}</dd>
+          <dl className="mt-8 hidden border-t border-white/25 sm:flex">
+            {stats.map((s) => (
+              <div key={s.label} className="mr-9 border-r border-white/20 pr-9 pt-5 last:border-0">
+                <dt className="sr-only">{s.label}</dt>
+                <dd className="font-heading text-[34px] leading-none tabular-nums">{s.value}</dd>
+                <dd className="mt-2 text-xs text-white/70">{s.label}</dd>
               </div>
             ))}
           </dl>
         </div>
 
-        <p className="relative hidden text-xs text-white/40 lg:block">
-          Confidential. For authorised Knight Frank clients only.
-        </p>
-      </section>
-
-      {/* Sign-in form */}
-      <section className="flex items-center justify-center px-6 py-12 lg:px-16">
-        <div className="w-full max-w-sm animate-in fade-in slide-in-from-bottom-2 duration-500">
-          <h2 className="text-3xl text-brand-navy">Sign in</h2>
-          <p className="mt-2 mb-8 text-sm text-muted-foreground">
-            Access your private investment portal.
+        <div className="w-full rounded-panel bg-white p-8 text-ink shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-in fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none sm:px-10 sm:py-9">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Welcome back</p>
+          <h2 className="mt-1.5 text-[32px] leading-tight">Sign in</h2>
+          <p className="mb-7 mt-1 text-sm text-muted-foreground">
+            Your mandate, shortlist and advisor in one place.
           </p>
           <LoginForm demoAccounts={listDemoAccounts()} />
-          <p className="mt-8 text-center text-[11px] text-muted-foreground/80">
-            Prototype · people and companies are fictional · UK listings from Knight Frank&apos;s
-            October 2024 tracker; other regions are sample data
-          </p>
         </div>
-      </section>
-    </main>
-  );
-}
+      </div>
 
-/** Subtle architectural grid in the brand panel: no image needed. */
-function GridLines() {
-  return (
-    <svg
-      aria-hidden
-      className="pointer-events-none absolute inset-0 h-full w-full text-white/[0.06]"
-    >
-      <defs>
-        <pattern id="kf-grid" width="56" height="56" patternUnits="userSpaceOnUse">
-          <path d="M56 0H0V56" fill="none" stroke="currentColor" strokeWidth="1" />
-        </pattern>
-        <linearGradient id="kf-fade" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="white" stopOpacity="0" />
-          <stop offset="1" stopColor="white" stopOpacity="1" />
-        </linearGradient>
-        <mask id="kf-mask">
-          <rect width="100%" height="100%" fill="url(#kf-fade)" />
-        </mask>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#kf-grid)" mask="url(#kf-mask)" />
-    </svg>
+      <div className="relative flex flex-col gap-1 px-6 pb-5 text-[11px] text-white/60 md:flex-row md:justify-between md:px-14">
+        <span>Prototype built for Knight Frank technical assessment · Sample data</span>
+        <span>Image: EQ, Bristol · Knight Frank Private Office tracker, Oct 2024</span>
+      </div>
+    </main>
   );
 }

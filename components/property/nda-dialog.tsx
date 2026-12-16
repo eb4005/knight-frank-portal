@@ -36,13 +36,13 @@ export function NdaDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="lg" className="w-full bg-brand-navy px-4 text-white hover:bg-brand-navy/90">
+        <Button size="lg" className="w-full px-4">
           <FileSignature className="size-4" /> Review and sign NDA
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="rounded-panel sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl text-brand-navy">
+          <DialogTitle className="font-heading text-xl text-ink">
             Non-disclosure agreement
           </DialogTitle>
           <DialogDescription>
@@ -51,7 +51,7 @@ export function NdaDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-52 space-y-2.5 overflow-y-auto rounded-md border bg-brand-stone/50 p-4 text-xs leading-relaxed text-foreground/80">
+        <div className="max-h-52 space-y-2.5 overflow-y-auto rounded-lg border border-line bg-warm-2/50 p-4 text-xs leading-relaxed text-foreground/80">
           <p>
             <strong>{organisation}</strong> (&ldquo;the Recipient&rdquo;) will receive
             confidential information about this opportunity from Knight Frank LLP, acting
@@ -91,7 +91,7 @@ export function NdaDialog({
               required
               checked={agree}
               onChange={(e) => setAgree(e.target.checked)}
-              className="mt-0.5 size-4 accent-brand-navy"
+              className="mt-0.5 size-4 accent-crimson"
             />
             <span>
               I agree to these terms on behalf of {organisation}, and I am authorised to
@@ -107,11 +107,11 @@ export function NdaDialog({
               onChange={(e) => setSignature(e.target.value)}
               autoComplete="off"
               placeholder={investorName}
-              className="h-10 w-full rounded-md border bg-white px-3 font-heading text-lg italic text-brand-navy placeholder:font-sans placeholder:text-sm placeholder:not-italic placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-navy"
+              className="h-10 w-full rounded-lg border border-line bg-white px-3 font-heading text-lg italic text-ink placeholder:font-sans placeholder:text-sm placeholder:not-italic placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson"
             />
           </label>
           {state?.error && (
-            <p className="text-sm text-brand-red" role="status">
+            <p className="text-sm text-destructive" role="status">
               {state.error}
             </p>
           )}
@@ -119,7 +119,7 @@ export function NdaDialog({
             type="submit"
             size="lg"
             disabled={pending}
-            className="w-full bg-brand-navy px-4 text-white hover:bg-brand-navy/90"
+            className="w-full px-4"
           >
             {pending && <Loader2 className="size-4 animate-spin" />}
             Sign and unlock details

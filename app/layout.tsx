@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
-// Brand fonts: closest free equivalents until Knight Frank's brand guide arrives.
-// Swap these two imports to change typography across the whole app.
+// Brand fonts from the Capital Access spec: Inter for text, Source Serif 4
+// (regular weight) for headings and large figures.
 const sans = Inter({
   variable: "--font-brand-sans",
   subsets: ["latin"],
@@ -12,10 +12,11 @@ const sans = Inter({
 const serif = Source_Serif_4({
   variable: "--font-brand-serif",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "Knight Frank | Global Investment Portal",
+  title: "Knight Frank | Capital Access",
   description:
     "Private portal for Knight Frank clients to discover commercial real estate investment opportunities worldwide.",
 };

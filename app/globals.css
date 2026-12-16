@@ -11,9 +11,16 @@
   --font-sans: var(--font-brand-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-brand-serif);
-  --color-brand-navy: var(--brand-navy);
-  --color-brand-red: var(--brand-red);
-  --color-brand-stone: var(--brand-stone);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-crimson: var(--crimson);
+  --color-crimson-dark: var(--crimson-dark);
+  --color-warm: var(--warm);
+  --color-warm-2: var(--warm-2);
+  --color-line: var(--line);
+  /* Two corner sizes, from the brand spec: 8px controls, 16px panels and cards. */
+  --radius-control: 8px;
+  --radius-panel: 16px;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,46 +60,52 @@
 }
 
 /*
- * Brand tokens: PROVISIONAL until Knight Frank's brand examples arrive.
- * Change the three --brand-* values below and the whole app follows.
+ * Knight Frank "Capital Access" brand tokens.
+ * Crimson is reserved for primary buttons, links, active states, region markers
+ * and the NDA lock. Figures (prices, yields) are always charcoal.
  */
 :root {
-  --brand-navy: #0b1f3a;   /* primary: headers, buttons, text accents */
-  --brand-red: #e4002b;    /* accent: used sparingly (logo mark, key highlights) */
-  --brand-stone: #f5f3ef;  /* warm off-white for section backgrounds */
+  --ink: #202320;          /* charcoal: text, headings, dark panels */
+  --ink-2: #2c2f2b;        /* charcoal 2: secondary dark surfaces */
+  --muted-ink: #5e615e;    /* muted text */
+  --crimson: #d0103a;      /* brand accent (see rule above) */
+  --crimson-dark: #b00d31; /* crimson hover */
+  --warm: #efefeb;         /* warm grey surfaces */
+  --warm-2: #f7f7f4;       /* light warm section backgrounds */
+  --line: #e6e6e1;         /* hairlines inside panels */
 
   --background: #ffffff;
-  --foreground: #14181f;
+  --foreground: var(--ink);
   --card: #ffffff;
-  --card-foreground: #14181f;
+  --card-foreground: var(--ink);
   --popover: #ffffff;
-  --popover-foreground: #14181f;
-  --primary: var(--brand-navy);
+  --popover-foreground: var(--ink);
+  --primary: var(--crimson);
   --primary-foreground: #ffffff;
-  --secondary: var(--brand-stone);
-  --secondary-foreground: var(--brand-navy);
-  --muted: #f3f4f6;
-  --muted-foreground: #5b6472;
-  --accent: var(--brand-stone);
-  --accent-foreground: var(--brand-navy);
-  --destructive: #b42318;
-  --border: #e4e6ea;
-  --input: #d5d9df;
-  --ring: var(--brand-navy);
-  --chart-1: #0b1f3a;
-  --chart-2: #3b5b8c;
-  --chart-3: #8aa1c1;
-  --chart-4: #c9a96e;
-  --chart-5: #e4002b;
-  --radius: 0.375rem;
+  --secondary: var(--warm);
+  --secondary-foreground: var(--ink);
+  --muted: var(--warm);
+  --muted-foreground: var(--muted-ink);
+  --accent: var(--warm);
+  --accent-foreground: var(--ink);
+  --destructive: #a1261b;
+  --border: #d3d3d3;
+  --input: #d3d3d3;
+  --ring: var(--ink);
+  --chart-1: #202320;
+  --chart-2: #5e615e;
+  --chart-3: #9d9f9b;
+  --chart-4: #d3d3d3;
+  --chart-5: #d0103a;
+  --radius: 0.5rem; /* 8px: rounded-lg */
   --sidebar: #ffffff;
   --sidebar-foreground: #14181f;
-  --sidebar-primary: var(--brand-navy);
+  --sidebar-primary: var(--ink);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--brand-stone);
-  --sidebar-accent-foreground: var(--brand-navy);
-  --sidebar-border: #e4e6ea;
-  --sidebar-ring: var(--brand-navy);
+  --sidebar-accent: var(--warm-2);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ink);
 }
 
 
@@ -110,59 +123,85 @@
     @apply font-sans;
   }
   h1, h2, h3 {
-    @apply font-heading tracking-tight;
+    @apply font-heading font-normal tracking-tight;
+  }
+  /* Figures line up in columns everywhere. */
+  body {
+    font-variant-numeric: tabular-nums;
   }
 }
-/* ── Landing globe region markers (created by globe.gl as plain HTML) ── */
+
+/* Slow zoom on hero photos (sign-in). Off for users who ask for less motion. */
+@keyframes kf-slow-zoom {
+  from { transform: scale(1.04); }
+  to { transform: scale(1.12) translate(-1%, 1%); }
+}
+.kf-slow-zoom {
+  animation: kf-slow-zoom 30s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-slow-zoom { animation: none; }
+}
+/* ── Dashboard globe markers (created by globe.gl as plain HTML) ──
+ * Every region is a crimson dot. Only the hovered or selected region shows a
+ * label, so labels can never overlap (UK and Europe sit close together).
+ */
 .kf-globe-marker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transform: translate(-6px, -50%);
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
   cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
   transition: opacity 0.25s ease;
   font-family: var(--font-brand-sans), system-ui, sans-serif;
 }
 .kf-globe-marker .kf-dot {
-  width: 9px;
-  height: 9px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
   border-radius: 9999px;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18);
+  background: var(--crimson);
+  box-shadow: 0 0 0 3px rgb(208 16 58 / 0.25);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.kf-globe-marker[data-mandate="true"] .kf-dot {
-  background: var(--brand-red);
-  box-shadow: 0 0 0 4px rgb(228 0 43 / 0.3);
-}
-.kf-globe-marker .kf-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 9px;
-  border-radius: 9999px;
-  background: rgb(11 31 58 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.22);
-  color: #fff;
-  font-size: 12px;
-  line-height: 1.4;
+.kf-globe-marker .kf-label {
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
   white-space: nowrap;
-  backdrop-filter: blur(4px);
-  transition: background 0.2s ease, color 0.2s ease;
-}
-.kf-globe-marker .kf-pill b {
-  font-weight: 600;
-  opacity: 0.85;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
 }
 .kf-globe-marker:hover .kf-dot,
+.kf-globe-marker:focus-visible .kf-dot,
 .kf-globe-marker.is-active .kf-dot {
-  transform: scale(1.35);
+  transform: scale(1.3);
+  box-shadow: 0 0 0 7px rgb(208 16 58 / 0.3);
 }
-.kf-globe-marker:hover .kf-pill,
-.kf-globe-marker.is-active .kf-pill {
-  background: #fff;
-  color: var(--brand-navy);
+.kf-globe-marker.is-active .kf-label {
+  opacity: 1;
+}
+.kf-globe-marker:focus-visible {
+  outline: none;
 }
 .kf-globe canvas {
   outline: none;
+}
+
+/* Property map: muted OpenStreetMap tiles so the crimson pin is the focus. */
+.kf-map-tiles {
+  filter: grayscale(0.85) contrast(0.92) brightness(1.04);
 }

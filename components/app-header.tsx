@@ -1,73 +1,81 @@
-import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
-import { Wordmark } from "@/components/brand/wordmark";
+import { Logo } from "@/components/brand/logo";
+import { CommandBar } from "@/components/header/command-bar";
+import { AvatarMenu, MobileNav, NavLinks, type NavItem } from "@/components/header/nav-links";
 import { homeFor, ROLE_LABEL } from "@/lib/roles";
+import { buildSearchIndex } from "@/lib/search-index";
 import type { User } from "@/lib/types";
 
-const NAV = {
+// The header on every signed-in page: logo, main navigation, the ⌘K search
+// bar and the account menu. Staff don't have a shortlist or documents.
+
+const NAV: Record<User["role"], NavItem[]> = {
   investor: [
-    { href: "/", label: "Explore" },
+    { href: "/", label: "Overview" },
     { href: "/portal", label: "Opportunities" },
+    { href: "/shortlist", label: "Shortlist" },
+    { href: "/documents", label: "Documents" },
+    { href: "/research", label: "Research" },
   ],
   advisor: [
     { href: "/staff", label: "Clients" },
     { href: "/portal", label: "Opportunities" },
+    { href: "/research", label: "Research" },
   ],
   admin: [
-    { href: "/staff", label: "Dashboard" },
+    { href: "/staff", label: "Overview" },
     { href: "/portal", label: "Opportunities" },
+    { href: "/research", label: "Research" },
   ],
-} as const;
+};
 
-export function AppHeader({ user }: { user: User }) {
+export async function AppHeader({ user }: { user: User }) {
   const initials = user.name
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)
     .join("");
+  const items = NAV[user.role];
+  const investor = user.role === "investor";
+  const detail = investor ? user.organisation : ROLE_LABEL[user.role];
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-6">
-        <Link href={homeFor(user.role)} aria-label="Home">
-          <Wordmark className="text-lg" />
-        </Link>
-
-        <nav className="hidden items-center gap-6 text-sm md:flex">
-          {NAV[user.role].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-muted-foreground transition-colors hover:text-brand-navy"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-4">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium leading-tight">{user.name}</p>
-            <p className="text-xs leading-tight text-muted-foreground">
-              {user.role === "investor" ? user.organisation : ROLE_LABEL[user.role]}
-            </p>
+    <header className="sticky top-0 z-40 border-b border-line bg-white">
+      <div className="mx-auto flex h-[68px] max-w-[1440px] items-stretch gap-8 px-5 md:px-8 xl:px-12">
+        <ProductMark href={homeFor(user.role)} />
+        <NavLinks items={items} userId={user.id} showCount={investor} />
+        <div className="ml-auto flex items-center gap-3">
+          <div className="md:w-[280px] xl:w-[360px]">
+            <CommandBar items={await buildSearchIndex(user)} />
           </div>
-          <span className="flex size-9 items-center justify-center rounded-full bg-brand-navy text-xs font-semibold text-white">
-            {initials}
-          </span>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-brand-navy"
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut className="size-4" />
-            </button>
-          </form>
+          <AvatarMenu initials={initials} name={user.name} detail={detail} logout={logout} />
+          <MobileNav items={items} userId={user.id} showCount={investor} logout={logout} />
         </div>
       </div>
     </header>
+  );
+}
+
+/** Logo + product name: "Knight Frank | Capital Access". */
+export function ProductMark({ href, tone = "crimson" }: { href?: string; tone?: "crimson" | "white" }) {
+  const content = (
+    <span className="flex items-center gap-3">
+      <Logo tone={tone} className="h-8" />
+      <span
+        className={`hidden border-l pl-3 font-heading text-[15px] sm:inline ${
+          tone === "white" ? "border-white/40 text-white/85" : "border-ink/25 text-ink/70"
+        }`}
+      >
+        Capital Access
+      </span>
+    </span>
+  );
+  return href ? (
+    <Link href={href} aria-label="Knight Frank Capital Access: home" className="flex shrink-0 items-center">
+      {content}
+    </Link>
+  ) : (
+    content
   );
 }
