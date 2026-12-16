@@ -22,7 +22,7 @@ export function toListings(properties: Property[], user: User, ndas: NdaRecord):
     const match = m ? mandateScore(p, m, locked) : 0;
     if (!locked) return { locked: false, property: p, fits: m ? fitsMandate(p, m) : false, match };
 
-    const band = priceBand(p.price, p.currency);
+    const band = p.price == null ? null : priceBand(p.price, p.currency);
     return {
       locked: true,
       match,
@@ -31,8 +31,8 @@ export function toListings(properties: Property[], user: User, ndas: NdaRecord):
         region: p.region,
         assetClass: p.assetClass,
         image: ASSET_CLASS_IMAGE[p.assetClass], // generic, so the photo gives nothing away
-        priceGuide: band.label,
-        bandUsd: [band.low * FX[p.currency], band.high * FX[p.currency]],
+        priceGuide: band?.label ?? "On application",
+        bandUsd: band && [band.low * FX[p.currency], band.high * FX[p.currency]],
         listedAt: p.listedAt,
       },
     };

@@ -28,10 +28,10 @@ export type LockedTeaser = {
   region: RegionId;
   assetClass: AssetClassId;
   image: string;
-  /** e.g. "€100m–€200m" */
+  /** e.g. "€100m–€200m", or "On application" */
   priceGuide: string;
-  /** The same band in US dollars, so price filters still work. */
-  bandUsd: [number, number];
+  /** The same band in US dollars, so price filters still work. null = price on application. */
+  bandUsd: [number, number] | null;
   listedAt: string;
 };
 
@@ -170,6 +170,8 @@ function matchesText(p: Property, q: string) {
     p.subType,
     p.summary,
     p.strategy,
+    p.address,
+    p.tenants,
     regionLabel(p.region),
     assetClassLabel(p.assetClass, true), // short label: the long one says "Data Centres" for every industrial asset
   ]
@@ -193,43 +195,55 @@ export function matches(l: Listing, f: Filters, skip?: Facet): boolean {
 
   if (l.locked) {
     // Only the price guide is known: keep the deal if its band overlaps the range.
-    const [low, high] = l.teaser.bandUsd;
-    if (minUsd != null && high < minUsd) return false;
-    if (maxUsd != null && low > maxUsd) return false;
+    const band = l.teaser.bandUsd;
+    if ((minUsd != null || maxUsd != null) && !band) return false;
+    if (band && minUsd != null && band[1] < minUsd) return false;
+    if (band && maxUsd != null && band[0] > maxUsd) return false;
     return !hasDetailFilters(f, skip);
   }
 
   const p = l.property;
   if (skip !== "countries" && f.countries.length && !f.countries.includes(p.country)) return false;
   if (f.q && !matchesText(p, f.q)) return false;
-  if (minUsd != null && p.priceUsd < minUsd) return false;
-  if (maxUsd != null && p.priceUsd > maxUsd) return false;
+  // A figure that is not published (price on application, rent not stated,
+  // size given as rooms) can't be shown to meet a filter, so it is excluded.
+  if (minUsd != null && (p.priceUsd == null || p.priceUsd < minUsd)) return false;
+  if (maxUsd != null && (p.priceUsd == null || p.priceUsd > maxUsd)) return false;
   // Development deals have no yield yet, so any yield filter excludes them.
   if (f.minYield != null && (p.yield == null || p.yield < f.minYield)) return false;
   if (f.maxYield != null && (p.yield == null || p.yield > f.maxYield)) return false;
   if (f.tenure && p.tenure !== f.tenure) return false;
-  if (f.minIncome != null && p.netIncomeUsd < millionsToUsd(f.minIncome, f.ccy)) return false;
-  if (f.minSize != null && p.size < f.minSize) return false;
+  if (f.minIncome != null && (p.netIncomeUsd == null || p.netIncomeUsd < millionsToUsd(f.minIncome, f.ccy))) return false;
+  if (f.minSize != null && (p.size == null || p.size < f.minSize)) return false;
   return true;
 }
 
 // --- Sorting -----------------------------------------------------------------
 
+// Missing values sort last in every direction (null → undefined → handled below).
 const priceOf = (l: Listing) =>
-  l.locked ? (l.teaser.bandUsd[0] + l.teaser.bandUsd[1]) / 2 : l.property.priceUsd;
-const yieldOf = (l: Listing) => (l.locked ? -1 : (l.property.yield ?? -1));
-const incomeOf = (l: Listing) => (l.locked ? -1 : l.property.netIncomeUsd);
+  l.locked
+    ? l.teaser.bandUsd && (l.teaser.bandUsd[0] + l.teaser.bandUsd[1]) / 2
+    : l.property.priceUsd;
+const yieldOf = (l: Listing) => (l.locked ? null : l.property.yield);
+const incomeOf = (l: Listing) => (l.locked ? null : l.property.netIncomeUsd);
+
+/** Compares two optional numbers, missing ones last; dir 1 = ascending, -1 = descending. */
+function byNumber(a: number | null, b: number | null, dir: 1 | -1) {
+  if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1;
+  return (a - b) * dir;
+}
 const listedOf = (l: Listing) => (l.locked ? l.teaser.listedAt : l.property.listedAt);
 
 const newestFirst = (a: Listing, b: Listing) => listedOf(b).localeCompare(listedOf(a));
 
 const COMPARE: Record<SortId, (a: Listing, b: Listing) => number> = {
-  match: (a, b) => b.match - a.match || yieldOf(b) - yieldOf(a),
+  match: (a, b) => b.match - a.match || byNumber(yieldOf(a), yieldOf(b), -1),
   newest: newestFirst,
-  "yield-desc": (a, b) => yieldOf(b) - yieldOf(a),
-  "price-asc": (a, b) => priceOf(a) - priceOf(b),
-  "price-desc": (a, b) => priceOf(b) - priceOf(a),
-  "income-desc": (a, b) => incomeOf(b) - incomeOf(a),
+  "yield-desc": (a, b) => byNumber(yieldOf(a), yieldOf(b), -1),
+  "price-asc": (a, b) => byNumber(priceOf(a), priceOf(b), 1),
+  "price-desc": (a, b) => byNumber(priceOf(a), priceOf(b), -1),
+  "income-desc": (a, b) => byNumber(incomeOf(a), incomeOf(b), -1),
 };
 
 /** Filter, sort and (optionally) cut to the top N. */

@@ -1,4 +1,6 @@
-// Builds data/properties.json from the FICTIONAL sample listings below.
+// Builds data/sample-properties.json from the FICTIONAL sample listings below.
+// These fill the regions outside the UK; the UK is real Knight Frank data
+// (scripts/import-kf-tracker.mjs → data/kf-properties.json).
 // Usage: node scripts/build-sample-data.mjs
 //
 // Every listing is sample data (isSample: true), clearly labelled in the UI.
@@ -7,8 +9,6 @@
 //   region        ← country (data/countries.json)
 //   netIncome     ← price × yield
 //   priceUsd etc. ← fixed demo FX rates (data/fx.json)
-// When Knight Frank's real dataset arrives, an import script converts it into
-// the same shape; the app does not change.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const fx = JSON.parse(readFileSync(new URL("../data/fx.json", import.meta.url))).rates;
@@ -127,80 +127,6 @@ const listings = [
     summary: "Purpose-built international school on a 25-year lease to a schools operator.",
     description: "A purpose-built campus for 1,400 pupils in northern Munich. It is let to an international schools operator on a 25-year lease with annual CPI indexation, giving long, bond-like income.",
     highlights: ["25-year lease with annual CPI uplifts", "1,400 pupils with a waiting list", "Long-income asset that holds up through cycles", "Sports hall and 4G pitches included"],
-  },
-
-  // ───────────── UK ─────────────
-  {
-    id: "moorgate-place", name: "Moorgate Place", city: "London", country: "United Kingdom",
-    assetClass: "offices", subType: "Grade A office", size: 21500, sizeBasis: "NLA",
-    price: 285 * m, currency: "GBP", yield: 5.2, tenure: "freehold", wault: 9.1, occupancy: 100, yearBuilt: 2018,
-    tenants: "Insurance group and global consultancy", strategy: "Core", lat: 51.518, lng: -0.089,
-    summary: "Prime City of London office building beside the Elizabeth line.",
-    description: "A 21,500 sq m Grade A office building completed in 2018, moments from Moorgate's Elizabeth line station. It is fully let to an insurance group and a global consultancy, with 9.1 years of average unexpired term.",
-    highlights: ["9.1-year average unexpired term to strong tenants", "Elizabeth line station within 2 minutes' walk", "BREEAM Excellent, EPC A", "Rare City freehold"],
-  },
-  {
-    id: "spinningfields-exchange", name: "Spinningfields Exchange", city: "Manchester", country: "United Kingdom",
-    assetClass: "offices", subType: "Grade A office", size: 15200, sizeBasis: "NLA",
-    price: 96 * m, currency: "GBP", yield: 6.4, tenure: "freehold", wault: 7.3, occupancy: 100, yearBuilt: 2016,
-    tenants: "Bank, law firm and government department", strategy: "Core-plus", lat: 53.48, lng: -2.25,
-    summary: "Multi-let Grade A offices in Manchester's prime business district.",
-    description: "A 15,200 sq m Grade A office building in Spinningfields, Manchester's prime business district. It is let to three tenants, including a government department, and its rents are below the new prime level in the area.",
-    highlights: ["Government-backed income (40% of rent)", "Prime Manchester rents now at £42 per sq ft", "EPC B, with a clear path to A", "Freehold"],
-  },
-  {
-    id: "colmore-row-house", name: "Colmore Row House", city: "Birmingham", country: "United Kingdom",
-    assetClass: "offices", subType: "Office", size: 11800, sizeBasis: "NLA",
-    price: 62 * m, currency: "GBP", yield: 6.9, tenure: "leasehold", leaseYearsRemaining: 110, wault: 5.8, occupancy: 94, yearBuilt: 2009,
-    tenants: "Six professional services occupiers", strategy: "Core-plus", lat: 52.48, lng: -1.9,
-    summary: "Well-let office building on Birmingham's premier business street.",
-    description: "An 11,800 sq m office building on Colmore Row, Birmingham's central business district. It is held on a 125-year ground lease (110 years remaining) at a peppercorn rent, and is let to six professional services firms.",
-    highlights: ["Higher yield than comparable London offices", "Peppercorn ground rent (no meaningful ground rent)", "HS2 regeneration nearby", "Six tenants spread the risk"],
-  },
-  {
-    id: "quartermile-two", name: "Quartermile Two", city: "Edinburgh", country: "United Kingdom",
-    assetClass: "offices", subType: "Grade A office", size: 9600, sizeBasis: "NLA",
-    price: 48 * m, currency: "GBP", yield: 6.1, tenure: "freehold", wault: 6.8, occupancy: 100, yearBuilt: 2014,
-    tenants: "Asset manager and technology company", strategy: "Core-plus", lat: 55.94, lng: -3.19,
-    summary: "Grade A offices in Edinburgh's leading mixed-use regeneration quarter.",
-    description: "A 9,600 sq m Grade A office building in the Quartermile regeneration quarter, overlooking The Meadows. It is let to an asset manager and a technology company, in a market with a severe shortage of Grade A space.",
-    highlights: ["Under 1 year of Grade A supply in Edinburgh", "Owned outright (Scottish equivalent of freehold)", "6.8 years of average unexpired term", "Parkside setting in the city centre"],
-  },
-  {
-    id: "m1-junction-15-distribution-park", name: "M1 Junction 15 Distribution Park", city: "Northampton", country: "United Kingdom",
-    assetClass: "industrial", subType: "Logistics warehouse", size: 74000, sizeBasis: "GLA",
-    price: 118 * m, currency: "GBP", yield: 5.3, tenure: "freehold", wault: 11.5, occupancy: 100, yearBuilt: 2021,
-    tenants: "Single let to a national retailer", strategy: "Core", lat: 52.2, lng: -0.9,
-    summary: "Golden Triangle 'big box' warehouse let to a national retailer for 11.5 years.",
-    description: "A 74,000 sq m distribution warehouse in the UK's Golden Triangle logistics region, which can reach 90% of the population within a four-hour drive. It is single-let to a national retailer, with rent reviews every five years.",
-    highlights: ["11.5 years of income with five-yearly reviews", "Golden Triangle location (90% of UK within 4 hours)", "15 m clear height, BREEAM Excellent", "Direct access to M1 junction 15"],
-  },
-  {
-    id: "southern-care-home-portfolio", name: "Southern Care Home Portfolio", city: "Southampton", country: "United Kingdom",
-    assetClass: "other", subType: "Care homes (6 homes)", size: 24000, sizeBasis: "GIA",
-    price: 84 * m, currency: "GBP", yield: 6.75, tenure: "freehold", wault: 24, occupancy: 100, yearBuilt: 2015,
-    tenants: "Leased to a regional care operator", strategy: "Core", lat: 50.9, lng: -1.4,
-    summary: "Six modern care homes on 25-year inflation-linked leases. Confidential.",
-    description: "A confidential sale of six purpose-built care homes (420 beds) across Hampshire. They are let to a regional operator on 25-year leases with annual inflation-linked increases (capped at 4%), and the homes rated Good or Outstanding by the regulator.",
-    highlights: ["24-year unexpired term with inflation-linked uplifts", "420 beds, all with en-suite wet rooms", "Ageing population drives long-term demand", "Confidential: NDA required"],
-  },
-  {
-    id: "cribbs-gate-retail-park", name: "Cribbs Gate Retail Park", city: "Bristol", country: "United Kingdom",
-    assetClass: "retail", subType: "Retail park", size: 28500, sizeBasis: "GLA",
-    price: 52 * m, currency: "GBP", yield: 7.8, tenure: "freehold", wault: 6.4, occupancy: 100, yearBuilt: 2004,
-    tenants: "Food store, homewares and discount retailers", strategy: "Core-plus", lat: 51.52, lng: -2.59,
-    summary: "Fully let, food-store-anchored retail park in a dominant Bristol location.",
-    description: "A 28,500 sq m retail park anchored by a food store, next to a regional shopping centre. It is fully let to value and essential retailers, and its rents are sustainable at the current level.",
-    highlights: ["Food store anchor (35% of income)", "Rents low as a share of tenants' sales", "Fully let, 1,100 parking spaces", "7.8% yield"],
-  },
-  {
-    id: "bloomsbury-square-hotel", name: "Bloomsbury Square Hotel", city: "London", country: "United Kingdom",
-    assetClass: "hotels", subType: "Upscale hotel", size: 9800, sizeBasis: "GIA", keys: 214,
-    price: 138 * m, currency: "GBP", yield: 4.9, tenure: "leasehold", leaseYearsRemaining: 94, wault: 20, occupancy: 100, yearBuilt: 1930,
-    tenants: "Leased to an international upscale brand", strategy: "Core", lat: 51.52, lng: -0.125,
-    summary: "214-key upscale hotel in central London on a 20-year indexed lease.",
-    description: "A 214-room upscale hotel occupying a period building on a Bloomsbury garden square. It is let to an international hotel brand on a lease with 20 years remaining, and the rent rises in line with inflation (between 1% and 4% a year).",
-    highlights: ["20-year lease with inflation-linked rent (1–4%)", "London hotel occupancy at 83%", "Fully renovated in 2023", "Walking distance to the British Museum"],
   },
 
   // ───────────── USA ─────────────
@@ -513,19 +439,20 @@ const listings = [
   },
 ];
 
-// IDs of the listings that require an NDA before full details are shown.
-const confidential = new Set([
-  "vistula-logistics-campus",
-  "main-valley-data-centre",
-  "southern-care-home-portfolio",
-  "park-avenue-south-tower",
-  "al-malqa-mixed-use-quarter",
-  "saigon-riverside-hotel",
+// Listings that require an NDA before full details are shown, with the neutral
+// public id each one gets: a name-based id like "vistula-logistics-campus" would
+// reveal the asset in links before the NDA. Ids are fixed (not numbered by
+// position) so links stay stable when listings are added or removed.
+// (off-market-1003 was a fictional UK deal, removed when the real Knight Frank
+// UK data arrived.)
+const offMarketId = new Map([
+  ["vistula-logistics-campus", "off-market-1001"],
+  ["main-valley-data-centre", "off-market-1002"],
+  ["park-avenue-south-tower", "off-market-1004"],
+  ["al-malqa-mixed-use-quarter", "off-market-1005"],
+  ["saigon-riverside-hotel", "off-market-1006"],
 ]);
-
-// Confidential deals get a neutral public id, because a name-based id like
-// "vistula-logistics-campus" would reveal the asset in links before the NDA.
-const offMarketId = new Map([...confidential].map((id, k) => [id, `off-market-${1001 + k}`]));
+const confidential = new Set(offMarketId.keys());
 
 const underOffer = new Set(["brickell-bay-hotel"]);
 
@@ -584,7 +511,8 @@ const properties = listings.map((l, i) => {
   const rate = fx[l.currency];
   if (!rate) errors.push(`${l.id}: no FX rate for ${l.currency}`);
 
-  const netIncome = l.yield == null ? 0 : round((l.price * l.yield) / 100);
+  // Development deals have no income yet: null, not 0, so they never look like "£0 income".
+  const netIncome = l.yield == null ? null : round((l.price * l.yield) / 100);
   // Stagger listing dates over the last ~4 months so "Newest" sorting is meaningful.
   const listedAt = new Date(Date.UTC(2026, 11, 10) - i * 2.3 * 86_400_000)
     .toISOString()
@@ -605,7 +533,7 @@ const properties = listings.map((l, i) => {
     currency: l.currency,
     priceUsd: round(l.price * rate),
     netIncome,
-    netIncomeUsd: round(netIncome * rate),
+    netIncomeUsd: netIncome == null ? null : round(netIncome * rate),
     yield: l.yield,
     tenure: l.tenure,
     ...(l.leaseYearsRemaining && { leaseYearsRemaining: l.leaseYearsRemaining }),
@@ -639,14 +567,14 @@ if (errors.length) {
 }
 
 writeFileSync(
-  new URL("../data/properties.json", import.meta.url),
+  new URL("../data/sample-properties.json", import.meta.url),
   JSON.stringify(properties, null, 2) + "\n",
 );
 
 // Summary so the build is easy to sanity-check.
 const count = (key) =>
   properties.reduce((acc, p) => ((acc[p[key]] = (acc[p[key]] ?? 0) + 1), acc), {});
-console.log(`Wrote ${properties.length} sample properties to data/properties.json`);
+console.log(`Wrote ${properties.length} sample properties to data/sample-properties.json`);
 console.log("By region:", count("region"));
 console.log("By asset class:", count("assetClass"));
 console.log("Confidential:", properties.filter((p) => p.confidential).length);

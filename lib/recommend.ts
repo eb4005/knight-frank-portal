@@ -9,9 +9,10 @@ export function mandateFit(p: Property, m: Mandate) {
   return {
     region: m.regions.includes(p.region),
     assetClass: m.assetClasses.includes(p.assetClass),
+    // Price on application: the deal size can't be confirmed, so it doesn't count as a fit.
     size:
-      (m.dealSizeMin == null || p.priceUsd >= toUsd(m.dealSizeMin)) &&
-      (m.dealSizeMax == null || p.priceUsd <= toUsd(m.dealSizeMax)),
+      (m.dealSizeMin == null || (p.priceUsd != null && p.priceUsd >= toUsd(m.dealSizeMin))) &&
+      (m.dealSizeMax == null || (p.priceUsd != null && p.priceUsd <= toUsd(m.dealSizeMax))),
     yield: m.minYield == null || (p.yield != null && p.yield >= m.minYield),
     tenure: !m.freeholdOnly || p.tenure === "freehold",
   };

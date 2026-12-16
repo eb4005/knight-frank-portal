@@ -20,7 +20,15 @@ import { NdaDialog } from "@/components/property/nda-dialog";
 import { SaveButton } from "@/components/property/save-button";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser, requireUser } from "@/lib/auth";
-import { formatArea, formatMoney, formatYield, priceBand } from "@/lib/format";
+import {
+  formatIncome,
+  formatMoney,
+  formatPrice,
+  formatSize,
+  formatYieldOf,
+  priceBand,
+  priceLabel,
+} from "@/lib/format";
 import { canSeeDetails, getNdas } from "@/lib/nda";
 import { getProperty } from "@/lib/properties";
 import { mandateFit } from "@/lib/recommend";
@@ -115,17 +123,33 @@ function FullDetail({
   const investor = user.role === "investor";
   const figures: { label: string; value: string; note?: string; emphasis?: boolean }[] = [
     {
-      label: "Asking price",
-      value: formatMoney(p.price, p.currency),
-      note: p.currency !== "USD" ? `≈ ${formatMoney(p.priceUsd, "USD")}` : undefined,
+      label: priceLabel(p),
+      value: formatPrice(p),
+      note:
+        p.price == null
+          ? "On application"
+          : p.priceUsd != null && p.currency !== "USD"
+            ? `≈ ${formatMoney(p.priceUsd, "USD")}`
+            : undefined,
     },
     {
-      label: "Net income p.a.",
-      value: p.netIncome ? formatMoney(p.netIncome, p.currency) : "n/a",
-      note: p.netIncome ? undefined : "Development",
+      label: p.incomeType === "noi" ? "Net operating income" : p.incomeType === "rent" ? "Rent p.a." : "Net income p.a.",
+      value: formatIncome(p),
+      note: p.strategy === "Development" ? "Development" : undefined,
     },
-    { label: "Net initial yield", value: formatYield(p.yield), emphasis: true },
-    { label: `Size (${p.sizeBasis})`, value: formatArea(p.size), note: p.keys ? `${p.keys} keys` : undefined },
+    {
+      // Rent ÷ price is a gross yield; only a published figure is a net initial yield.
+      label: p.yieldCalculated ? "Gross yield" : "Net initial yield",
+      value: formatYieldOf(p),
+      // No yield was published: say how this one was worked out.
+      note: p.yieldCalculated ? "Calculated: rent ÷ price" : undefined,
+      emphasis: true,
+    },
+    {
+      label: p.sizeBasis ? `Size (${p.sizeBasis})` : "Size",
+      value: formatSize(p) ?? (p.keys ? `${p.keys} keys` : "Not stated"),
+      note: formatSize(p) && p.keys ? `${p.keys} keys` : undefined,
+    },
     {
       label: "Tenure",
       value: p.tenure === "freehold" ? "Freehold" : "Leasehold",
@@ -133,21 +157,25 @@ function FullDetail({
     },
     {
       label: p.wault ? "WAULT" : "Occupancy",
-      value: p.wault ? `${p.wault} yrs` : p.occupancy ? `${p.occupancy}%` : "n/a",
+      value: p.wault ? `${p.wault} yrs` : p.occupancy ? `${p.occupancy}%` : "Not stated",
       note: p.wault && p.occupancy ? `${p.occupancy}% occupied` : undefined,
     },
   ];
 
   const details: [string, string | undefined][] = [
+    ["Address", p.address],
     ["Asset class", assetClassLabel(p.assetClass)],
     ["Type", p.subType],
+    ["Price per sq ft", p.pricePsf ? `£${p.pricePsf.toLocaleString("en-GB")}` : undefined],
     ["Strategy", p.strategy],
     ["Year built", p.yearBuilt?.toString()],
     ["Keys", p.keys?.toString()],
     ["Occupancy", p.occupancy ? `${p.occupancy}%` : undefined],
     ["WAULT", p.wault ? `${p.wault} years` : undefined],
     ["Tenants", p.tenants],
-    ["Listed", longDate(p.listedAt)],
+    p.source
+      ? ["Source", `KF Private Office tracker, Oct 2024, p. ${p.source.page}${p.source.alsoOnPage ? ` and ${p.source.alsoOnPage}` : ""}`]
+      : ["Listed", longDate(p.listedAt)],
   ];
 
   return (
@@ -160,7 +188,8 @@ function FullDetail({
           <h1 className="mt-2 text-3xl text-brand-navy md:text-[2.6rem] md:leading-tight">{p.name}</h1>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <Tag>{p.subType}</Tag>
-            <Tag>{p.strategy}</Tag>
+            {p.strategy && <Tag>{p.strategy}</Tag>}
+            {p.knightFrankSale && <Tag>Knight Frank sale</Tag>}
             {p.status === "under-offer" && <Tag dark>Under offer</Tag>}
             {p.confidential && (
               <Tag dark>
@@ -181,7 +210,7 @@ function FullDetail({
         </div>
       </header>
 
-      <Gallery images={p.images} name={p.name} />
+      <Gallery images={p.images} name={p.name} sample={p.isSample} caption={p.imageCaption} />
 
       <dl className="mt-8 grid grid-cols-2 rounded-lg border sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
         {figures.map((f) => (
@@ -206,19 +235,23 @@ function FullDetail({
         <div className="space-y-12">
           <Section title="Investment summary">
             <p className="text-lg leading-relaxed text-foreground/90">{p.summary}</p>
-            <p className="mt-4 leading-relaxed text-muted-foreground">{p.description}</p>
+            {p.description && (
+              <p className="mt-4 leading-relaxed text-muted-foreground">{p.description}</p>
+            )}
           </Section>
 
-          <Section title="Key investment highlights">
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {p.highlights.map((h) => (
-                <li key={h} className="flex gap-3 rounded-md bg-brand-stone/70 p-4 text-sm leading-snug">
-                  <Check className="mt-0.5 size-4 shrink-0 text-brand-red" />
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {p.highlights.length > 0 && (
+            <Section title="Key investment highlights">
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {p.highlights.map((h) => (
+                  <li key={h} className="flex gap-3 rounded-md bg-brand-stone/70 p-4 text-sm leading-snug">
+                    <Check className="mt-0.5 size-4 shrink-0 text-brand-red" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
 
           <Section title="Property details">
             <dl className="grid gap-x-8 sm:grid-cols-2">
@@ -257,25 +290,58 @@ function FullDetail({
         </aside>
       </div>
 
-      <p className="mt-14 text-xs text-muted-foreground">
-        Sample data: a fictional opportunity for the prototype. Photos are illustrative
-        stock images and do not show the asset.
+      <p className="mt-14 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        {p.isSample ? (
+          <>
+            Sample data: a fictional opportunity for the prototype. Photos are illustrative
+            stock images and do not show the asset.
+          </>
+        ) : (
+          <>
+            Source: Knight Frank Private Office, Commercial Opportunity Tracker, October 2024
+            (page {p.source?.page}). Figures are shown as published; anything not published is
+            marked &ldquo;Not stated&rdquo;{p.yieldCalculated && ", and the yield is calculated as rent ÷ price"}.
+            Photo from the same document.
+          </>
+        )}
       </p>
     </>
   );
 }
 
-function Gallery({ images, name }: { images: string[]; name: string }) {
+function Gallery({
+  images,
+  name,
+  sample,
+  caption,
+}: {
+  images: string[];
+  name: string;
+  sample: boolean;
+  caption?: string;
+}) {
   const [main, ...rest] = images;
+  // Real listings have one photo: it takes the full width.
+  const single = rest.length === 0;
   return (
-    <div className="mt-6 grid h-72 gap-2 overflow-hidden rounded-lg sm:h-[26rem] sm:grid-cols-3 sm:grid-rows-2">
-      <div className="relative sm:col-span-2 sm:row-span-2">
+    <div
+      className={cn(
+        "mt-6 grid h-72 gap-2 overflow-hidden rounded-lg sm:h-[26rem]",
+        !single && "sm:grid-cols-3 sm:grid-rows-2",
+      )}
+    >
+      <div className={cn("relative", !single && "sm:col-span-2 sm:row-span-2")}>
+        {caption && (
+          <span className="absolute bottom-3 left-3 z-10 rounded bg-black/50 px-2 py-0.5 text-[11px] font-medium text-white">
+            {caption}
+          </span>
+        )}
         <Image
           src={main}
-          alt={`${name} (illustrative photo)`}
+          alt={sample ? `${name} (illustrative photo)` : name}
           fill
           priority
-          sizes="(min-width: 640px) 66vw, 100vw"
+          sizes={single ? "(min-width: 1280px) 1216px, 100vw" : "(min-width: 640px) 66vw, 100vw"}
           className="object-cover"
         />
       </div>
@@ -299,7 +365,7 @@ function LocationMap({ p }: { p: Property }) {
       </div>
       <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <MapPin className="size-3.5" /> {placeName(p)}: approximate location (sample)
+          <MapPin className="size-3.5" /> {locationNote(p)}
         </span>
         <a
           href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=14/${p.lat}/${p.lng}`}
@@ -312,6 +378,14 @@ function LocationMap({ p }: { p: Property }) {
       </p>
     </div>
   );
+}
+
+/** How exact the pin is, so nobody mistakes a town-centre pin for the building. */
+function locationNote(p: Property) {
+  if (p.isSample) return `${placeName(p)}: approximate location (sample)`;
+  if (p.locationPrecision === "postcode") return `${p.address ?? placeName(p)} (postcode location)`;
+  if (p.locationPrecision === "street") return `${p.address ?? placeName(p)}: approximate location`;
+  return `${placeName(p)}: town location only, exact address not published`;
 }
 
 /** Which parts of the investor's mandate this deal meets. */
@@ -410,7 +484,7 @@ function LockedDetail({
   enquire: Enquire;
 }) {
   // Only what the locked card shows: region, asset class, a wide price band.
-  const guide = priceBand(p.price, p.currency).label;
+  const guide = p.price == null ? "On application" : priceBand(p.price, p.currency).label;
   const sign = signNda.bind(null, p.id);
   return (
     <>

@@ -1,0 +1,828 @@
+{
+  "_about": "Transcription of the Knight Frank 'Private Office Commercial Opportunity Tracker - October 2024' (UK & Ireland Investment Opportunities). 'printed' holds the text exactly as published, typos included. 'interpreted' holds the values used by the portal; every judgement is recorded in 'notes'. scripts/import-kf-tracker.mjs turns this file into data/kf-properties.json and writes data/source/cleaning-log.md.",
+  "document": {
+    "title": "Private Office Commercial: UK & Ireland Investment Opportunities",
+    "publisher": "Knight Frank Private Office",
+    "date": "2024-10-01",
+    "pages": 23
+  },
+  "listings": [
+    {
+      "page": 3, "section": "London – West End", "photo": ["p03-1"],
+      "printed": {
+        "title": "7 OLD PARK LANE, W1",
+        "price": "£115,000,000 / £2,111 psf",
+        "bullets": { "Property": "Freehold, recently redeveloped island site of scale", "Size": "54,615 sq ft", "Tenure": "Freehold", "Tenant": "Vacant" }
+      },
+      "interpreted": {
+        "id": "7-old-park-lane", "name": "7 Old Park Lane", "address": "7 Old Park Lane, London W1", "city": "London",
+        "assetClass": "other", "subType": "Redeveloped building (use not stated)",
+        "price": 115000000, "priceType": "asking", "pricePsf": 2111, "sizeSqft": 54615, "tenure": "freehold", "tenants": "Vacant",
+        "yield": null, "income": null,
+        "lat": 51.5048, "lng": -0.1512, "locationPrecision": "street"
+      },
+      "notes": ["Use of the building is not stated, so it is classed as Other rather than guessed.", "Vacant: no income or yield."]
+    },
+    {
+      "page": 3, "section": "London – West End", "photo": ["p03-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "88 JERMYN STREET, SW1",
+        "price": "£7,500,000 / £1,975 / 3.29%",
+        "bullets": { "Property": "Rare residential, office and retail opportunity in St James’s let to John Lobb (retail) and Crockett & Jones (offices) who are both renowned for premium footwear", "Size": "3,797 sq ft", "Tenure": "Freehold", "Tenant": "John Lobb (guaranteed by Hermes) and Crocket & Jones (5A1 D&B)", "Term / WAULT": "4.34 years", "Rent": "£263,560 pa (£69.41 psf)" }
+      },
+      "interpreted": {
+        "id": "88-jermyn-street", "name": "88 Jermyn Street", "address": "88 Jermyn Street, St James's, London SW1", "city": "London",
+        "assetClass": "mixed-use", "subType": "Retail, office and residential",
+        "price": 7500000, "priceType": "asking", "pricePsf": 1975, "sizeSqft": 3797, "tenure": "freehold",
+        "tenants": "John Lobb (guaranteed by Hermes) and Crockett & Jones", "wault": 4.34,
+        "yield": 3.29, "income": 263560, "incomeType": "rent",
+        "lat": 51.5082, "lng": -0.1365, "locationPrecision": "street"
+      },
+      "notes": ["Tenant line spells 'Crocket & Jones'; the property line spells 'Crockett & Jones' (the correct name), which is used."]
+    },
+    {
+      "page": 3, "section": "London – West End", "photo": ["p03-3"],
+      "printed": {
+        "title": "14 CAVENDISH SQUARE, W1",
+        "price": "£25,000,000 / £3,000 psf",
+        "bullets": { "Property": "Grade II*listed property built by the Earl of Oxford with period detailing throughout", "Size": "8,333 sq ft", "Tenure": "Freehold", "Tenant": "Vacant" }
+      },
+      "interpreted": {
+        "id": "14-cavendish-square", "name": "14 Cavendish Square", "address": "14 Cavendish Square, London W1", "city": "London",
+        "assetClass": "other", "subType": "Grade II* listed building (use not stated)",
+        "price": 25000000, "priceType": "asking", "pricePsf": 3000, "sizeSqft": 8333, "tenure": "freehold", "tenants": "Vacant",
+        "yield": null, "income": null,
+        "lat": 51.5167, "lng": -0.1446, "locationPrecision": "street"
+      },
+      "notes": ["Use not stated, so classed as Other.", "Vacant: no income or yield."]
+    },
+    {
+      "page": 4, "section": "London – City", "photo": ["p04-1"],
+      "printed": {
+        "title": "10 THROGMORTON AVENUE, LONDON, EC2",
+        "price": "£18,750,000 / 6.25% / £748 psf",
+        "bullets": { "Property": "Attractive period property, recently part-refurbished, situated on a prestigious gated thoroughfare approximately 250 metres from the Bank of England", "Size": "25,052 sq ft", "Tenure": "Long Leasehold", "WAULT": "3.80 years", "Rent": "£1,390,913 pa / £55.52 psf", "Comments": "149 year Long Leasehold interest from The Carpenters’ Company, with a ground rent equivalent to 10% of Gross Rental Income (rents received), subject to a Base Rent of £104,200 per annum" }
+      },
+      "interpreted": {
+        "id": "10-throgmorton-avenue", "name": "10 Throgmorton Avenue", "address": "10 Throgmorton Avenue, London EC2", "city": "London",
+        "assetClass": "offices", "subType": "Period office building",
+        "price": 18750000, "priceType": "asking", "pricePsf": 748, "sizeSqft": 25052, "tenure": "leasehold", "wault": 3.8,
+        "yield": 6.25, "income": 1390913, "incomeType": "rent",
+        "lat": 51.5152, "lng": -0.0858, "locationPrecision": "street"
+      },
+      "notes": ["Use not stated explicitly; classed as Offices because it is in the City section and let on per-sq-ft rents typical of offices (assumption).", "149-year long leasehold: years remaining are not stated, so not shown.", "Published NIY (6.25%) is well below rent ÷ price (7.42%). That fits the ground rent of 10% of gross income being deducted; kept as published."]
+    },
+    {
+      "page": 4, "section": "London – City", "photo": ["p04-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "MANSELL COURT, 69 MANSELL STREET, E1",
+        "price": "£10,750,000 / £250",
+        "bullets": { "Property": "A prominent office building fronting Mansell Street in the lively Aldgate submarket, close to Spitalfields and the heart of London’s insurance district", "Size": "41,367 sq ft", "Tenure": "Freehold", "WAULT": "0.9 years", "Rent": "£1,600,000 pa / £37.20 psf", "Comments": "Potential to enhance value through a refurbishment and extension of the offices or by exploring alternative uses such as hotel, student and residential, subject to the necessary planning consents" }
+      },
+      "interpreted": {
+        "id": "mansell-court", "name": "Mansell Court", "address": "69 Mansell Street, Aldgate, London E1", "city": "London",
+        "assetClass": "offices", "subType": "Office building",
+        "price": 10750000, "priceType": "asking", "pricePsf": 250, "sizeSqft": 41367, "tenure": "freehold", "wault": 0.9,
+        "yield": null, "income": 1600000, "incomeType": "rent",
+        "lat": 51.5122, "lng": -0.0727, "locationPrecision": "street"
+      },
+      "notes": ["No yield published: calculated as rent ÷ price (before purchaser's costs), and flagged as calculated. With 0.9 years WAULT the income is short-term."]
+    },
+    {
+      "page": 4, "section": "London – City", "photo": ["p04-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "77 BASTWICK STREET, EC2",
+        "price": "£12,520,000 / 7.00% / £744",
+        "bullets": { "Property": "Attractive warehouse-style building, fully-let to four office occupiers in a Prime Clerkenwell location", "Size": "16,837 sq ft", "Tenure": "Freehold", "WAULT": "3.9 years", "Rent": "£933,633 pa / £55.45", "Comments": "Consistent income profile with only one lease expiry in the next three years. Strong rental growth forecasted offering the opportunity to capitalise on the reversionary at lease expiries" }
+      },
+      "interpreted": {
+        "id": "77-bastwick-street", "name": "77 Bastwick Street", "address": "77 Bastwick Street, Clerkenwell, London", "city": "London",
+        "assetClass": "offices", "subType": "Warehouse-style office building",
+        "price": 12520000, "priceType": "asking", "pricePsf": 744, "sizeSqft": 16837, "tenure": "freehold", "wault": 3.9, "occupancy": 100,
+        "yield": 7.0, "income": 933633, "incomeType": "rent",
+        "lat": 51.525, "lng": -0.0975, "locationPrecision": "street"
+      },
+      "notes": ["Printed postcode district is EC2, but Bastwick Street in Clerkenwell is EC1. The address is shown without the postcode district.", "'Fully-let' recorded as 100% occupancy."]
+    },
+    {
+      "page": 5, "section": "South East", "photo": ["p05-1"], "photoCaption": "Architect's CGI", "knightFrankSale": true,
+      "printed": {
+        "title": "SOVEREIGN HOUSE, BRIGHTON",
+        "price": "Pricing on application.",
+        "bullets": { "Property": "Rare repositioning opportunity in Brighton city centre. Opportunity to create a best-in-class, ESG-led office scheme and command premium rents in one of the South East's most sought-after office markets.", "Size": "77,890 sq ft", "Tenure": "Freehold", "Tenant": "VP Q1 2025" }
+      },
+      "interpreted": {
+        "id": "sovereign-house-brighton", "name": "Sovereign House", "address": "Brighton city centre", "city": "Brighton",
+        "assetClass": "offices", "subType": "Office repositioning opportunity",
+        "price": null, "priceType": "poa", "sizeSqft": 77890, "tenure": "freehold", "tenants": "Vacant possession from Q1 2025",
+        "yield": null, "income": null,
+        "lat": 50.824, "lng": -0.137, "locationPrecision": "town"
+      },
+      "notes": ["Price on application: shown as 'POA' and left out of price filters and price sorting.", "Photo is an architect's CGI, as labelled in the PDF."]
+    },
+    {
+      "page": 5, "section": "South East", "photo": ["p05-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "MEADOWSIDE HOUSE, ASPLEY, HEMEL HEMPSTEAD",
+        "price": "£9,00,000 / 8.58% / £204 psf",
+        "bullets": { "Property": "Single-let to Hertfordshire County Council (occupied since 2005). The building has undergone an extensive refurbishment in 2020", "Size": "43,530 sq ft", "Tenure": "Freehold", "Tenant": "Hertfordshire County Council", "Term / WAULT": "6.05 years  to expiry", "Rent": "£825,000 pa (£18.95 psf)" }
+      },
+      "interpreted": {
+        "id": "meadowside-house", "name": "Meadowside House", "address": "Apsley, Hemel Hempstead", "city": "Hemel Hempstead",
+        "assetClass": "offices", "subType": "Single-let office building",
+        "price": 9000000, "priceType": "asking", "pricePsf": 204, "sizeSqft": 43530, "tenure": "freehold",
+        "tenants": "Hertfordshire County Council", "wault": 6.05, "occupancy": 100,
+        "yield": 8.58, "income": 825000, "incomeType": "rent",
+        "lat": 51.73, "lng": -0.464, "locationPrecision": "town"
+      },
+      "notes": ["Price printed as '£9,00,000' (a misplaced comma). Read as £9,000,000: the published rent (£825,000) and NIY (8.58%) only agree with £9.0m.", "Use not stated explicitly; classed as Offices from the description and per-sq-ft rent (assumption)."]
+    },
+    {
+      "page": 5, "section": "South East", "photo": ["p05-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "JELLICOE HOUSE AND VANBRUGH HOUSE, SOUTHAMPTON (JH)",
+        "price": "JH: £5,000,000 / 11.88% NIY/ £164 psf",
+        "bullets": { "Properties": "Contemporary freehold office investments in Botleigh Grange Business park, a prominent working environment, with immediate access to the M27 via the A334", "Size": "JH: 30,494 sq ft", "Tenure": "Freehold", "Tenant": "Multi-Let", "Term": "JH: 2.4 years", "Rent": "JH: £632,664 pa (£20.75 psf)" }
+      },
+      "interpreted": {
+        "id": "jellicoe-house", "name": "Jellicoe House", "address": "Botleigh Grange Business Park, Southampton", "city": "Southampton",
+        "assetClass": "offices", "subType": "Multi-let office building",
+        "price": 5000000, "priceType": "asking", "pricePsf": 164, "sizeSqft": 30494, "tenure": "freehold", "tenants": "Multi-let", "wault": 2.4,
+        "yield": 11.88, "income": 632664, "incomeType": "rent",
+        "lat": 50.918, "lng": -1.296, "locationPrecision": "street"
+      },
+      "notes": ["Jellicoe House and Vanbrugh House share one card in the PDF but have separate prices, so they are listed separately."]
+    },
+    {
+      "page": 5, "section": "South East", "photo": ["p05-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "JELLICOE HOUSE AND VANBRUGH HOUSE, SOUTHAMPTON (VH)",
+        "price": "VH: £4,000,000 / 11.21% NIY/ £166 psf",
+        "bullets": { "Properties": "Contemporary freehold office investments in Botleigh Grange Business park, a prominent working environment, with immediate access to the M27 via the A334", "Size": "VH: 24,170 sq ft", "Tenure": "Freehold", "Tenant": "Multi-Let", "Term": "VH: 5.3 years", "Rent": "VH: £477,930 pa (£19.94 psf)" }
+      },
+      "interpreted": {
+        "id": "vanbrugh-house", "name": "Vanbrugh House", "address": "Botleigh Grange Business Park, Southampton", "city": "Southampton",
+        "assetClass": "offices", "subType": "Multi-let office building",
+        "price": 4000000, "priceType": "asking", "pricePsf": 166, "sizeSqft": 24170, "tenure": "freehold", "tenants": "Multi-let", "wault": 5.3,
+        "yield": 11.21, "income": 477930, "incomeType": "rent",
+        "lat": 50.9183, "lng": -1.2955, "locationPrecision": "street"
+      },
+      "notes": ["Split from the shared Jellicoe House card (see Jellicoe House). Same photo."]
+    },
+    {
+      "page": 6, "section": "South West", "photo": ["p06-1"],
+      "printed": {
+        "title": "EQ, BRISTOL",
+        "price": "£120,000,000 / 6.30% NIY",
+        "bullets": { "Property": "Office", "Tenure": "Freehold", "Size": "176,000 sq ft", "Tenant": "Multi let", "Term / WAULT": "8 years", "Rent": "£8,000,000 pa" }
+      },
+      "interpreted": {
+        "id": "eq-bristol", "summary": "Multi-let office building in Bristol, freehold, with 8 years of income.", "name": "EQ", "address": "Bristol city centre", "city": "Bristol",
+        "assetClass": "offices", "subType": "Office building",
+        "price": 120000000, "priceType": "asking", "sizeSqft": 176000, "tenure": "freehold", "tenants": "Multi-let", "wault": 8,
+        "yield": 6.3, "income": 8000000, "incomeType": "rent",
+        "lat": 51.459, "lng": -2.588, "locationPrecision": "town"
+      },
+      "notes": ["The PDF gives only one-word property types here, so the card summary is written from the printed bullets (no new facts)."]
+    },
+    {
+      "page": 6, "section": "South West", "photo": ["p06-2"],
+      "printed": {
+        "title": "CHANCEL CLOSE, GLOUCESTER",
+        "price": "£9,325,000 / 7.00% NIY",
+        "bullets": { "Property": "Industrial", "Tenure": "FH", "Size": "104,313 sq ft", "Tenant": "Multi let", "Term / WAULT": "7.7 years / 3.00 years (break)", "Rent": "£696,000 pa" }
+      },
+      "interpreted": {
+        "id": "chancel-close-gloucester", "summary": "Multi-let industrial estate in Gloucester, freehold.", "name": "Chancel Close", "address": "Chancel Close, Gloucester", "city": "Gloucester",
+        "assetClass": "industrial", "subType": "Multi-let industrial estate",
+        "price": 9325000, "priceType": "asking", "sizeSqft": 104313, "tenure": "freehold", "tenants": "Multi-let", "wault": 7.7,
+        "yield": 7.0, "income": 696000, "incomeType": "rent",
+        "lat": 51.856, "lng": -2.214, "locationPrecision": "town"
+      },
+      "notes": ["The PDF gives only one-word property types here, so the card summary is written from the printed bullets (no new facts).", "WAULT 7.7 years to expiry (3.0 years to break); the expiry figure is used."]
+    },
+    {
+      "page": 7, "section": "North East", "photo": ["p07-1"],
+      "printed": {
+        "title": "PREMIER INN, 1-3 HIND STREET, SUNDERLAND, SR1 3QD",
+        "price": "£6,800,000 / 7.50% NIY",
+        "bullets": { "Property": "Hotel", "Size": "55,380 sq ft", "Tenure": "Freehold", "Tenant": "Premier Inn", "Term / WAULT": "16 years to expiry", "Rent": "£544,411 pa", "Comments": "5 yearly CPI linked rent reviews and tenant break option at year 20" }
+      },
+      "interpreted": {
+        "id": "premier-inn-sunderland", "summary": "Freehold hotel let to Premier Inn with 16 years to expiry.", "name": "Premier Inn Sunderland", "address": "1-3 Hind Street, Sunderland SR1 3QD", "city": "Sunderland",
+        "assetClass": "hotels", "subType": "Hotel (single-let)",
+        "price": 6800000, "priceType": "asking", "sizeSqft": 55380, "tenure": "freehold", "tenants": "Premier Inn", "wault": 16,
+        "yield": 7.5, "income": 544411, "incomeType": "rent",
+        "lat": 54.9054, "lng": -1.3907, "locationPrecision": "postcode"
+      },
+      "notes": ["The PDF gives only one-word property types here, so the card summary is written from the printed bullets (no new facts).", "'16 years to expiry' and a 'tenant break option at year 20' are both printed; kept as published."]
+    },
+    {
+      "page": 7, "section": "North East", "photo": ["p07-2"],
+      "printed": {
+        "title": "TRACERCO, MEASUREMENT TECHNOLOGY CENTRE, BILLINGHAM, TS23 4ED",
+        "price": "£7,450,000 / 8.25% NIY",
+        "bullets": { "Property": "Headquarters and Reasearch and Development Centre", "Tenure": "Long Leasehold, Peppercorn (c240 years remaining)", "Size": "61,888 sq ft (GIA)", "Tenant": "Tracerco Limited (Guaranteed by Tracerco Global (Topco) Limited and Tracerco UK LLC)", "Term / WAULT": "25 years", "Rent": "£655,000 pa", "Comments": "A modern high specification campus, with Office, Lab and Industrial testing facilities on a 5.55acre (2.25 ha) site" }
+      },
+      "interpreted": {
+        "id": "tracerco-billingham", "name": "Tracerco Measurement Technology Centre", "address": "Billingham TS23 4ED", "city": "Billingham",
+        "assetClass": "other", "subType": "HQ and R&D campus",
+        "price": 7450000, "priceType": "asking", "sizeSqft": 61888, "sizeBasis": "GIA", "tenure": "leasehold", "leaseYearsRemaining": 240,
+        "tenants": "Tracerco Limited (guaranteed by Tracerco Global (Topco) Limited and Tracerco UK LLC)", "wault": 25,
+        "yield": 8.25, "income": 655000, "incomeType": "rent",
+        "lat": 54.6037, "lng": -1.2658, "locationPrecision": "postcode"
+      },
+      "notes": ["Office, lab and industrial testing campus: classed as Other (specialist)."]
+    },
+    {
+      "page": 7, "section": "North East", "photo": ["p07-3"],
+      "printed": {
+        "title": "HADRIAN'S TOWER, NEWCASTLE UPON TYNE, NE4 5BJ",
+        "price": "£14,600,000 / 6.52% NIY",
+        "bullets": { "Property": "Residential Tower", "Size": "27 stories, 159 apartments, rooftop bar", "Tenure": "Freehold", "Tenant": "Multiple ASTs and ground leases", "Term / WAULT": "Multiple ASTs", "Rent": "£1,327,626 pa", "Comments": "Landmark city centre property, located close to St James Park football stadium and the Newcastle Helix development" }
+      },
+      "interpreted": {
+        "id": "hadrians-tower", "name": "Hadrian's Tower", "address": "Newcastle upon Tyne NE4 5BJ", "city": "Newcastle upon Tyne",
+        "assetClass": "other", "subType": "Residential investment (159 apartments)",
+        "price": 14600000, "priceType": "asking", "sizeSqft": null, "tenure": "freehold", "tenants": "Multiple ASTs and ground leases",
+        "yield": 6.52, "income": 1327626, "incomeType": "rent",
+        "lat": 54.9712, "lng": -1.622, "locationPrecision": "postcode"
+      },
+      "notes": ["Size is given as 27 storeys and 159 apartments, not floor area, so it is left out of size filters.", "Residential investment: classed as Other (agreed).", "Published NIY (6.52%) is well below rent ÷ price (9.09%). That is expected for a residential block, where the rent is gross and running costs are deducted; kept as published."]
+    },
+    {
+      "page": 8, "section": "North West", "photo": ["p08-1"],
+      "printed": {
+        "title": "VICTORIA BUILDINGS, MANCHESTER",
+        "price": "£5,900,000 reflecting a net initial yield of 7.92%",
+        "bullets": { "Property": "Grade II listed, mixed use, commercial building overlooking Albert Square in Manchester City Centre", "Size": "18,856 sq ft", "Tenure": "Freehold", "Tenant": "Multi tenanted across ground floor leisure / retail and upper floor offices. 72.5% let to 5 tenants with a WAULT of 7 years (6.4 to break)", "Rent": "Current passing rent of £499,625" }
+      },
+      "interpreted": {
+        "id": "victoria-buildings-manchester", "name": "Victoria Buildings", "address": "Albert Square, Manchester", "city": "Manchester",
+        "assetClass": "mixed-use", "subType": "Grade II listed leisure, retail and offices",
+        "price": 5900000, "priceType": "asking", "sizeSqft": 18856, "tenure": "freehold", "tenants": "5 tenants (leisure, retail and offices)", "wault": 7, "occupancy": 72.5,
+        "yield": 7.92, "income": 499625, "incomeType": "rent",
+        "lat": 53.4795, "lng": -2.245, "locationPrecision": "street"
+      },
+      "notes": []
+    },
+    {
+      "page": 8, "section": "North West", "photo": ["p08-2"],
+      "printed": {
+        "title": "7-9 PICCADILLY, MANCHESTER",
+        "price": "£9,100,000 / 6.50% NIY",
+        "bullets": { "Property": "Prime city centre retail investment with planning for redevelopment", "Size": "25,367 sq ft", "Tenure": "Freehold", "Tenant": "Let to Superdrug Stores Plc and Zambrero", "Comments": "Prime position on Manchester's main shopping street. Planning granted for partial demolition of upper floors to provide a six-storey office scheme and roof terrace" }
+      },
+      "interpreted": {
+        "id": "7-9-piccadilly-manchester", "name": "7-9 Piccadilly", "address": "7-9 Piccadilly, Manchester", "city": "Manchester",
+        "assetClass": "retail", "subType": "High street retail with redevelopment planning",
+        "price": 9100000, "priceType": "asking", "sizeSqft": 25367, "tenure": "freehold", "tenants": "Superdrug Stores Plc and Zambrero",
+        "yield": 6.5, "income": null,
+        "lat": 53.4817, "lng": -2.2378, "locationPrecision": "street"
+      },
+      "notes": ["Rent not published, so income is shown as not stated (not back-calculated from the yield)."]
+    },
+    {
+      "page": 8, "section": "North West", "photo": ["p08-3"],
+      "printed": {
+        "title": "11 PORTLAND STREET, MANCHESTER",
+        "price": "£35,000,000 / 10.00% NIY / £220 PSF",
+        "bullets": { "Property": "Grade A, multi let office building in close proximity to Piccadilly Train Station. Comprising 159,448 sq ft across ground and 8 upper floors", "Tenure": "Freehold", "Tenant": "60% of income secured against Bank of Scotland's (Lloyds Banking Group's) undoubted covenant. Remainder is let to Stonegate Pub, ARM, ETV Venues amongst others", "Comments": "Comprehensively refurbished by the Landlord (and Lloyds have refurbished some of their own accommodation) since 2015. All 'on floor' M&E is fully electric" }
+      },
+      "interpreted": {
+        "id": "11-portland-street-manchester", "name": "11 Portland Street", "address": "11 Portland Street, Manchester", "city": "Manchester",
+        "assetClass": "offices", "subType": "Grade A multi-let office building",
+        "price": 35000000, "priceType": "asking", "pricePsf": 220, "sizeSqft": 159448, "tenure": "freehold",
+        "tenants": "Bank of Scotland (60% of income), Stonegate Pub, ARM, ETV Venues and others",
+        "yield": 10.0, "income": null,
+        "lat": 53.48, "lng": -2.237, "locationPrecision": "street"
+      },
+      "notes": ["Size taken from the property description (159,448 sq ft); there is no separate Size line.", "Rent not published."]
+    },
+    {
+      "page": 9, "section": "Midlands", "photo": ["p09-1"],
+      "printed": {
+        "title": "DURR HQ, BROXELL CLOSE, WEDGNOCK INDUSTRIAL ESTATE, WARWICK, CV34 5QF",
+        "price": "£2,825,000 / 14.00% / £95 psf",
+        "bullets": { "Property": "Freehold office building with strong underlying development potential", "Size": "29,763 sq ft", "Tenant": "Derr Ltd", "Term / WAULT": "2.5 years to expiry", "Rent": "£421,000 per annum" }
+      },
+      "interpreted": {
+        "id": "durr-hq-warwick", "name": "Durr HQ", "address": "Broxell Close, Wedgnock Industrial Estate, Warwick CV34 5QF", "city": "Warwick",
+        "assetClass": "offices", "subType": "Office building with development potential",
+        "price": 2825000, "priceType": "asking", "pricePsf": 95, "sizeSqft": 29763, "tenure": "freehold", "tenants": "Derr Ltd (as printed)", "wault": 2.5,
+        "yield": 14.0, "income": 421000, "incomeType": "rent",
+        "lat": 52.2919, "lng": -1.6023, "locationPrecision": "postcode"
+      },
+      "notes": ["No Tenure line; tenure taken from the description ('Freehold office building').", "Tenant printed as 'Derr Ltd' while the title says 'Durr HQ'. Kept as printed and flagged for checking."]
+    },
+    {
+      "page": 9, "section": "Midlands", "photo": ["p11-3", "p09-2"], "alsoOnPage": 11,
+      "printed": {
+        "title": "18 GLEBE ROAD, HUNTINGDON, PE29 / 18 GLEBE ROAD, HUNTINGDON, PE29 7DL",
+        "price": "p9: £4,750,000 / 6.57% / £65 psf · p11: £4,750,000 / 6.57% NIY / £111 psf",
+        "bullets": { "Property": "Newly refurbished multi-let industrial estate arranged to provide 7 workshop units over ground and mezzanine floor. Fully let to 2 tenants", "Size": "42,804 sq ft", "Tenure": "Freehold", "Tenant": "Multi-let", "Term / WAULT": "p9: 9.1 years (6.6 years to break) · p11: 6.6 years", "Rent": "£332,852 per annum (£7.78 psf)" }
+      },
+      "interpreted": {
+        "id": "18-glebe-road-huntingdon", "name": "18 Glebe Road", "address": "18 Glebe Road, Huntingdon PE29 7DL", "city": "Huntingdon",
+        "assetClass": "industrial", "subType": "Multi-let industrial estate (7 units)",
+        "price": 4750000, "priceType": "asking", "pricePsf": 111, "sizeSqft": 42804, "tenure": "freehold", "tenants": "2 tenants (fully let)", "wault": 9.1, "occupancy": 100,
+        "yield": 6.57, "income": 332852, "incomeType": "rent",
+        "lat": 52.3464, "lng": -0.1818, "locationPrecision": "postcode"
+      },
+      "notes": ["Listed twice (Midlands p9 and Industrial p11): merged into one listing.", "The two entries disagree on price per sq ft (£65 vs £111). £4.75m ÷ 42,804 sq ft = £111, so £111 is used.", "WAULT: p9 says 9.1 years to expiry (6.6 to break), p11 says 6.6 years; the expiry figure is used."]
+    },
+    {
+      "page": 9, "section": "Midlands", "photo": ["p09-3"],
+      "printed": {
+        "title": "TWO DEVON WAY, LONGBRIDGE, B31",
+        "price": "£3,750,000 / 10.06% / £127 psf",
+        "bullets": { "Property": "A modern former HQ with good ESG credentials and strong internal specification fit out", "Size": "29,479 sq ft", "Tenure": "Freehold", "Tenant": "St Mowden Homes and Wardell Armstrong", "Rent": "£402,035 per annum" }
+      },
+      "interpreted": {
+        "id": "two-devon-way-longbridge", "name": "Two Devon Way", "address": "Longbridge, Birmingham B31", "city": "Birmingham",
+        "assetClass": "offices", "subType": "Former HQ office building",
+        "price": 3750000, "priceType": "asking", "pricePsf": 127, "sizeSqft": 29479, "tenure": "freehold", "tenants": "St Mowden Homes (as printed) and Wardell Armstrong",
+        "yield": 10.06, "income": 402035, "incomeType": "rent",
+        "lat": 52.397, "lng": -1.98, "locationPrecision": "town"
+      },
+      "notes": ["Tenant printed as 'St Mowden Homes' (possibly St Modwen Homes); kept as printed and flagged."]
+    },
+    {
+      "page": 10, "section": "Scotland", "photo": ["p10-1"],
+      "printed": {
+        "title": "JOHNNIE WALKER EXPERIENCE, EDINBURGH",
+        "price": "£31,580,000 / 5.50% NIY",
+        "bullets": { "Property": "Johnnie Walker Visitor Centre", "Size": "74,895 sq ft", "Tenure": "Freehold", "Tenant": "Single let", "Term / WAULT": "20 years", "Rent": "£1,854,183", "Comments": "Unique opportunity to acquire the multi award-winning, flagship visitor experience for the world’s largest selling Scotch Whisky brand" }
+      },
+      "interpreted": {
+        "id": "johnnie-walker-experience-edinburgh", "name": "Johnnie Walker Experience", "address": "Edinburgh city centre", "city": "Edinburgh",
+        "assetClass": "other", "subType": "Visitor attraction (single-let)",
+        "price": 31580000, "priceType": "asking", "sizeSqft": 74895, "tenure": "freehold", "tenants": "Single let", "wault": 20,
+        "yield": 5.5, "income": 1854183, "incomeType": "rent",
+        "lat": 55.95, "lng": -3.205, "locationPrecision": "street"
+      },
+      "notes": []
+    },
+    {
+      "page": 10, "section": "Scotland", "photo": ["p10-2"],
+      "printed": {
+        "title": "ATRIUM COURT, WATERLOO STREET, GLASGOW",
+        "price": "£13,000,00/ 10.87% NIY / £125 psf",
+        "bullets": { "Property": "Multi-let Grade B office within Glasgow's CBD", "Size": "104,015 sqft", "Tenure": "Freehold", "Tenant": "Multi-let", "Term / WAULT": "1.9 years to expiry", "Rent": "£1,507,576 pa (£17.45 psf)", "Comments": "Best in class refurbishment opportunity with short term lease restructuring opportunities" }
+      },
+      "interpreted": {
+        "id": "atrium-court-glasgow", "name": "Atrium Court", "address": "Waterloo Street, Glasgow", "city": "Glasgow",
+        "assetClass": "offices", "subType": "Multi-let Grade B office building",
+        "price": 13000000, "priceType": "asking", "pricePsf": 125, "sizeSqft": 104015, "tenure": "freehold", "tenants": "Multi-let", "wault": 1.9,
+        "yield": 10.87, "income": 1507576, "incomeType": "rent",
+        "lat": 55.86, "lng": -4.261, "locationPrecision": "street"
+      },
+      "notes": ["Price printed as '£13,000,00'. Read as £13,000,000: £125 psf × 104,015 sq ft ≈ £13.0m."]
+    },
+    {
+      "page": 10, "section": "Scotland", "photo": ["p10-3"],
+      "printed": {
+        "title": "20-26 BUCHANAN STREET, GLASGOW",
+        "price": "£12,500, 000 / 6.50%",
+        "bullets": { "Property": "100% prime retail investment opportunity", "Size": "27,437 sqft", "Tenure": "Freehold", "Tenant": "Nike", "Term": "5 years", "Rent": "£875,000 pa", "Comments": "Flagship Nike store which is currently undergoing £5m refurbishment (due to PC December 2024). Strong medium term rental growth prospects" }
+      },
+      "interpreted": {
+        "id": "20-26-buchanan-street-glasgow", "name": "20-26 Buchanan Street", "address": "20-26 Buchanan Street, Glasgow", "city": "Glasgow",
+        "assetClass": "retail", "subType": "Flagship high street retail",
+        "price": 12500000, "priceType": "asking", "sizeSqft": 27437, "tenure": "freehold", "tenants": "Nike", "wault": 5,
+        "yield": 6.5, "income": 875000, "incomeType": "rent",
+        "lat": 55.859, "lng": -4.254, "locationPrecision": "street"
+      },
+      "notes": ["Price printed as '£12,500, 000' (stray space). Read as £12,500,000."]
+    },
+    {
+      "page": 11, "section": "Industrial", "photo": ["p11-1"],
+      "printed": {
+        "title": "UNITS C1-C5, IMPERIAL BUSINESS ESTATE, GRAVESEND, DA11 0DL",
+        "price": "£6,250,000 / 5.00% NIY / £194.54 psf",
+        "bullets": { "Property": "Prime southeast reversionary multi let investment", "Size": "32,127 sq ft", "Tenure": "Freehold", "Tenant": "Multi Let", "Term / WAULT": "3.36 years", "Rent": "£332,810 pa (£10.36 psf)" }
+      },
+      "interpreted": {
+        "id": "imperial-business-estate-gravesend", "name": "Units C1-C5, Imperial Business Estate", "address": "Gravesend DA11 0DL", "city": "Gravesend",
+        "assetClass": "industrial", "subType": "Multi-let industrial units",
+        "price": 6250000, "priceType": "asking", "pricePsf": 194.54, "sizeSqft": 32127, "tenure": "freehold", "tenants": "Multi-let", "wault": 3.36,
+        "yield": 5.0, "income": 332810, "incomeType": "rent",
+        "lat": 51.4435, "lng": 0.3567, "locationPrecision": "postcode"
+      },
+      "notes": []
+    },
+    {
+      "page": 11, "section": "Industrial", "photo": ["p11-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "TUNBRIDGE WELLS, UNITS 1-4, DEACON INDUSTRIAL ESTATE, TN2 3EH",
+        "price": "£3,140,000 / 5.50% NIY / £141 psf",
+        "bullets": { "Property": "Reversionary, southeast multi let trade estate", "Size": "22,318 sq ft", "Tenure": "Freehold and part Virtual Freehold", "Tenant": "Multi Let", "Term / WAULT": "3.0 years", "Rent": "£183,645 pa (£8.23 psf)" }
+      },
+      "interpreted": {
+        "id": "deacon-industrial-estate-tunbridge-wells", "name": "Units 1-4, Deacon Industrial Estate", "address": "Tunbridge Wells TN2 3EH", "city": "Tunbridge Wells",
+        "assetClass": "industrial", "subType": "Multi-let trade estate",
+        "price": 3140000, "priceType": "asking", "pricePsf": 141, "sizeSqft": 22318, "tenure": "freehold", "tenants": "Multi-let", "wault": 3.0,
+        "yield": 5.5, "income": 183645, "incomeType": "rent",
+        "lat": 51.1523, "lng": 0.2842, "locationPrecision": "postcode"
+      },
+      "notes": ["Tenure 'Freehold and part Virtual Freehold' recorded as freehold for filtering; the full wording is kept in the details."]
+    },
+    {
+      "page": 12, "section": "Shopping Centres", "photo": ["p12-1"], "knightFrankSale": true,
+      "printed": {
+        "title": "BEAUMONT SHOPPING CENTRE",
+        "price": "£18,600,000 / 9.40% NIY / £158 psf",
+        "bullets": { "Property": "Beaumont Shopping Centre is a successful, open-air community shopping centre in Leicester’s fastest growing district", "Size": "118,035 sq ft", "Tenure": "Freehold", "Tenant": "Multi-let", "Term / WAULT": "6.11 years to expiry (5.16 years to break)", "Net Operating Income": "£1,867,258 pa" }
+      },
+      "interpreted": {
+        "id": "beaumont-shopping-centre-leicester", "name": "Beaumont Shopping Centre", "address": "Beaumont Leys, Leicester", "city": "Leicester",
+        "assetClass": "retail", "subType": "Open-air community shopping centre",
+        "price": 18600000, "priceType": "asking", "pricePsf": 158, "sizeSqft": 118035, "tenure": "freehold", "tenants": "Multi-let", "wault": 6.11,
+        "yield": 9.4, "income": 1867258, "incomeType": "noi",
+        "lat": 52.672, "lng": -1.161, "locationPrecision": "town"
+      },
+      "notes": []
+    },
+    {
+      "page": 12, "section": "Shopping Centres", "photo": ["p12-2"],
+      "printed": {
+        "title": "FESTIVAL PLACE, BASKINGSTOKE",
+        "price": "£100,000,000 / 11.00% NIY / £88.68 psf",
+        "bullets": { "Property": "Festival Place dominates the commercial core of the town centre. It offers essential and convenience goods and high street fashion brands town", "Size": "1,127,629 sq ft", "Tenure": "Long Leasehold", "Tenant": "Multi-let", "Term / WAULT": "5.79 years to expiry (4.36 years to break)", "Net Operating Income": "£11,665,221 pa" }
+      },
+      "interpreted": {
+        "id": "festival-place-basingstoke", "name": "Festival Place", "address": "Basingstoke town centre", "city": "Basingstoke",
+        "assetClass": "retail", "subType": "Town centre shopping centre",
+        "price": 100000000, "priceType": "asking", "pricePsf": 88.68, "sizeSqft": 1127629, "tenure": "leasehold", "tenants": "Multi-let", "wault": 5.79,
+        "yield": 11.0, "income": 11665221, "incomeType": "noi",
+        "lat": 51.264, "lng": -1.086, "locationPrecision": "street"
+      },
+      "notes": ["Title prints 'BASKINGSTOKE'; corrected to Basingstoke."]
+    },
+    {
+      "page": 12, "section": "Shopping Centres", "photo": ["p12-3"],
+      "printed": {
+        "title": "VICAR LANE, CHESTERFIELD",
+        "price": "£15,700,000 / 10.00% NIY / £78.00 psf",
+        "bullets": { "Property": "Modern open air streetscape shopping centre investment opportunity. Dominant in-town retail provision. Strong community and convenience focus", "Size": "202,000 sq ft", "Tenure": "Long Leasehold", "Tenant": "Multi-let", "Term / WAULT": "3.70 years to expiry (1.80 years to break)", "Net Operating Income": "£1,675,667 pa" }
+      },
+      "interpreted": {
+        "id": "vicar-lane-chesterfield", "name": "Vicar Lane", "address": "Chesterfield town centre", "city": "Chesterfield",
+        "assetClass": "retail", "subType": "Open-air shopping centre",
+        "price": 15700000, "priceType": "asking", "pricePsf": 78, "sizeSqft": 202000, "tenure": "leasehold", "tenants": "Multi-let", "wault": 3.7,
+        "yield": 10.0, "income": 1675667, "incomeType": "noi",
+        "lat": 53.234, "lng": -1.424, "locationPrecision": "street"
+      },
+      "notes": []
+    },
+    {
+      "page": 13, "section": "High Street Retail", "photo": ["p13-1"],
+      "printed": {
+        "title": "1-3, CASTLE STREET, NORWICH",
+        "price": "£1,330,000 / 8.50% NIY / £509 psf",
+        "bullets": { "Property": "Prime two storey building situated in the heart of Norwich", "Size": "2,611 sq ft", "Tenure": "Freehold", "Tenants": "Seasalt", "Term / WAULT": "5.4 years", "Rent": "£120,000 pa (£46.00 psf)" }
+      },
+      "interpreted": {
+        "id": "1-3-castle-street-norwich", "name": "1-3 Castle Street", "address": "1-3 Castle Street, Norwich", "city": "Norwich",
+        "assetClass": "retail", "subType": "High street retail unit",
+        "price": 1330000, "priceType": "asking", "pricePsf": 509, "sizeSqft": 2611, "tenure": "freehold", "tenants": "Seasalt", "wault": 5.4,
+        "yield": 8.5, "income": 120000, "incomeType": "rent",
+        "lat": 52.629, "lng": 1.296, "locationPrecision": "street"
+      },
+      "notes": []
+    },
+    {
+      "page": 13, "section": "High Street Retail", "photo": ["p13-2"],
+      "printed": {
+        "title": "42 & 42A BUTTERMARKET BURY ST EDMUNDS",
+        "price": "£1,625,000 / 7.25% NIY / £216 psf",
+        "bullets": { "Property": "Prime retail investment opportunity entirely let to the robust covenant of McDonald's", "Size": "7,512 sq ft", "Tenure": "Freehold", "Tenant": "McDonald's", "Term / WAULT": "8.90 years to expiry (3..90 years to break)", "Rent": "£125,000 (£16.60psf)" }
+      },
+      "interpreted": {
+        "id": "42-buttermarket-bury-st-edmunds", "name": "42 & 42A Buttermarket", "address": "Buttermarket, Bury St Edmunds", "city": "Bury St Edmunds",
+        "assetClass": "retail", "subType": "High street retail (single-let)",
+        "price": 1625000, "priceType": "asking", "pricePsf": 216, "sizeSqft": 7512, "tenure": "freehold", "tenants": "McDonald's", "wault": 8.9, "occupancy": 100,
+        "yield": 7.25, "income": 125000, "incomeType": "rent",
+        "lat": 52.246, "lng": 0.714, "locationPrecision": "street"
+      },
+      "notes": ["Break printed as '3..90 years' (double full stop); read as 3.90 years."]
+    },
+    {
+      "page": 13, "section": "High Street Retail", "photo": ["p13-3"],
+      "printed": {
+        "title": "19-20 UNION STREET & 6-7 UNION PASSAGE, BATH",
+        "price": "£2,900,000 / 6.80% NIY / £307 psf",
+        "bullets": { "Property": "Freehold prime retail investment block on Union Street, one of Baths principal retail thoroughfares", "Tenure": "Freehold", "Tenants": "Dr Martens, Timpsons & Amorino", "Term": "8.5 years (3.8 years to break)", "Rent": "£209,500 pa (£22.20 psf)" }
+      },
+      "interpreted": {
+        "id": "19-20-union-street-bath", "name": "19-20 Union Street & 6-7 Union Passage", "address": "Union Street, Bath", "city": "Bath",
+        "assetClass": "retail", "subType": "High street retail block",
+        "price": 2900000, "priceType": "asking", "pricePsf": 307, "sizeSqft": null, "tenure": "freehold", "tenants": "Dr Martens, Timpsons and Amorino", "wault": 8.5,
+        "yield": 6.8, "income": 209500, "incomeType": "rent",
+        "lat": 51.382, "lng": -2.3595, "locationPrecision": "street"
+      },
+      "notes": ["No size published. The price per sq ft implies about 9,400 sq ft, but an implied figure is not shown as fact."]
+    },
+    {
+      "page": 14, "section": "Out of Town Retail", "photo": ["p14-1"],
+      "printed": {
+        "title": "COLNEY FIELDS SHOPPING PARK, ST ALBANS",
+        "price": "£35,600,000 / 6.00% NIY / £522 psf",
+        "bullets": { "Property": "Prime, regionally dominant scheme, adjacent owner occupied Sainsbury's", "Size": "68,144 sq ft", "Tenure": "LLH (154 years)", "Tenant": "TK Maxx, Next, Boots, JD Sports, PureGym, Burger King, Greggs, Card Factory", "Term / WAULT": "6.0 years to expiry", "Rent": "£2.280m pa (£33 psf)" }
+      },
+      "interpreted": {
+        "id": "colney-fields-shopping-park", "name": "Colney Fields Shopping Park", "address": "London Colney, St Albans", "city": "St Albans",
+        "assetClass": "retail", "subType": "Shopping park",
+        "price": 35600000, "priceType": "asking", "pricePsf": 522, "sizeSqft": 68144, "tenure": "leasehold", "leaseYearsRemaining": 154,
+        "tenants": "TK Maxx, Next, Boots, JD Sports, PureGym, Burger King, Greggs, Card Factory", "wault": 6.0,
+        "yield": 6.0, "income": 2280000, "incomeType": "rent",
+        "lat": 51.72, "lng": -0.295, "locationPrecision": "town"
+      },
+      "notes": ["LLH = long leasehold, 154 years."]
+    },
+    {
+      "page": 14, "section": "Out of Town Retail", "photo": ["p14-2"],
+      "printed": {
+        "title": "ST GEORGES RETAIL PARK, LEEDS",
+        "price": "£18,000,000 / 6.35% NIY / £279 psf",
+        "bullets": { "Property": "Prime, new build foodstore anchored retail park", "Size": "64,311 sq ft", "Tenure": "Freehold", "Key Tenants": "Aldi, B&M, McDonald's, Greggs, Costa, Subway, Card Factory", "Term / WAULT": "15 years to expiry", "Rent": "£1.22m pa (£19 psf)" }
+      },
+      "interpreted": {
+        "id": "st-georges-retail-park-leeds", "name": "St Georges Retail Park", "address": "Leeds", "city": "Leeds",
+        "assetClass": "retail", "subType": "Foodstore-anchored retail park",
+        "price": 18000000, "priceType": "asking", "pricePsf": 279, "sizeSqft": 64311, "tenure": "freehold",
+        "tenants": "Aldi, B&M, McDonald's, Greggs, Costa, Subway, Card Factory", "wault": 15,
+        "yield": 6.35, "income": 1220000, "incomeType": "rent",
+        "lat": 53.7997, "lng": -1.5492, "locationPrecision": "town"
+      },
+      "notes": ["Exact location in Leeds is not given: the map pin is the city centre."]
+    },
+    {
+      "page": 14, "section": "Out of Town Retail", "photo": ["p14-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "B&Q, SUNDERLAND",
+        "price": "£7,600,000 / 7.00% NIY / £156 psf",
+        "bullets": { "Property": "Dominant, strong trading SOLUS DIY investment", "Size": "48,670 sq ft", "Tenure": "Freehold", "Tenant": "B&Q", "Term / WAULT": "8.3 years to expiry", "Rent": "£566k pa (£12 psf)" }
+      },
+      "interpreted": {
+        "id": "bq-sunderland", "name": "B&Q Sunderland", "address": "Sunderland", "city": "Sunderland",
+        "assetClass": "retail", "subType": "Solus DIY retail warehouse",
+        "price": 7600000, "priceType": "asking", "pricePsf": 156, "sizeSqft": 48670, "tenure": "freehold", "tenants": "B&Q", "wault": 8.3, "occupancy": 100,
+        "yield": 7.0, "income": 566000, "incomeType": "rent",
+        "lat": 54.9069, "lng": -1.3838, "locationPrecision": "town"
+      },
+      "notes": ["Exact location in Sunderland is not given: the map pin is the city centre."]
+    },
+    {
+      "page": 15, "section": "Automotive", "photo": ["p15-1"],
+      "printed": {
+        "title": "SKODA & SEAT, 99-101 FEEDER ROAD, ST PHILLIPS, BRISTOL, BS2 0UB",
+        "price": "£3,200,000 / 7.00% NIY",
+        "bullets": { "Property": "Well-located car showroom based in a highly affluent location", "Size": "17,031 sq ft", "Tenure": "Freehold", "Tenant": "VW Group UK Limited", "Term / WAULT": "c. 8.5 years", "Rent": "£238,655 pa (£14.01 psf) subject to five yearly, upward only rent reviews to RPI with a collar and cap of 2% and 2.5%, per annum compounded" }
+      },
+      "interpreted": {
+        "id": "skoda-seat-feeder-road-bristol", "name": "Skoda & Seat, Feeder Road", "address": "99-101 Feeder Road, St Philips, Bristol BS2 0UB", "city": "Bristol",
+        "assetClass": "other", "subType": "Car showroom (automotive)",
+        "price": 3200000, "priceType": "asking", "sizeSqft": 17031, "tenure": "freehold", "tenants": "VW Group UK Limited", "wault": 8.5,
+        "yield": 7.0, "income": 238655, "incomeType": "rent",
+        "lat": 51.4513, "lng": -2.5611, "locationPrecision": "postcode"
+      },
+      "notes": ["Automotive is not one of the brief's asset classes: classed as Other (specialist)."]
+    },
+    {
+      "page": 15, "section": "Automotive", "photo": ["p15-2"],
+      "printed": {
+        "title": "AUDI, PROSPECT PARK, BEDFORD, MK4 9XE",
+        "price": "£4,400,000 / 6.00% NIY",
+        "bullets": { "Property": "Purpose-built Audi car dealership, significantly extended in 2016 and situated in a strategic location", "Size": "26,209 sq ft", "Tenure": "Freehold", "Tenant": "Vindis Group Limited", "Term / WAULT": "c. 17.7 years", "Rent": "£280,000 pa (£10.68 psf) subject to five yearly, upward only rent reviews to CPIH with a collar and cap of 1% and 3%, per annum compounded" }
+      },
+      "interpreted": {
+        "id": "audi-prospect-park-bedford", "name": "Audi, Prospect Park", "address": "Prospect Park, Bedford", "city": "Bedford",
+        "assetClass": "other", "subType": "Car dealership (automotive)",
+        "price": 4400000, "priceType": "asking", "sizeSqft": 26209, "tenure": "freehold", "tenants": "Vindis Group Limited", "wault": 17.7,
+        "yield": 6.0, "income": 280000, "incomeType": "rent",
+        "lat": 52.136, "lng": -0.467, "locationPrecision": "town"
+      },
+      "notes": ["Printed postcode MK4 9XE does not exist (postcodes.io lookup) and MK4 is a Milton Keynes district, not Bedford. The map pin is Bedford town centre; flagged for checking."]
+    },
+    {
+      "page": 15, "section": "Automotive", "photo": ["p15-3"],
+      "printed": {
+        "title": "VW VANS, 145 BATH ROAD, READING, RG30 2BD",
+        "price": "£2,610,000 / 7.00% NIY",
+        "bullets": { "Property": "Prominent car dealership along one of Reading's key arterial routes", "Size": "10,824 sq ft", "Tenure": "Freehold", "Tenant": "VW Group UK Limited", "Term / WAULT": "c. 8.5 years", "Rent": "£194,460 pa (£17.97 psf) subject to five yearly, upward only rent reviews to RPI with a collar and cap of 2% and 2.5%, per annum compounded" }
+      },
+      "interpreted": {
+        "id": "vw-vans-bath-road-reading", "name": "VW Vans, Bath Road", "address": "145 Bath Road, Reading RG30 2BD", "city": "Reading",
+        "assetClass": "other", "subType": "Car dealership (automotive)",
+        "price": 2610000, "priceType": "asking", "sizeSqft": 10824, "tenure": "freehold", "tenants": "VW Group UK Limited", "wault": 8.5,
+        "yield": 7.0, "income": 194460, "incomeType": "rent",
+        "lat": 51.4456, "lng": -1.0073, "locationPrecision": "postcode"
+      },
+      "notes": []
+    },
+    {
+      "page": 16, "section": "Auctions", "photo": [], "knightFrankSale": true, "status": "sold",
+      "printed": {
+        "title": "27-27A GARLICK HILL, LONDON, EC4V 2BA",
+        "price": "Sold at Auction £1,900,000",
+        "bullets": { "Property": "A prominent Shop/Cafe with Serviced Apartments above. Close to Mansion House Station", "Tenure": "Long Leasehold", "Tenancy": "Tenanted - Shop let on a new 10-year lease at £40,000 pa. Upper floors let to SACO Service Apartments at £100,000 pa with minimum uplifts every 5 years until 2132 (with break options – 1st in 2051)" }
+      },
+      "interpreted": {
+        "id": "27-garlick-hill", "name": "27-27A Garlick Hill", "address": "27-27A Garlick Hill, London EC4V 2BA", "city": "London",
+        "assetClass": "mixed-use", "subType": "Shop/café with serviced apartments",
+        "price": 1900000, "priceType": "sold", "sizeSqft": null, "tenure": "leasehold", "tenants": "Shop tenant and SACO Service Apartments",
+        "yield": null, "income": 140000, "incomeType": "rent",
+        "lat": 51.5113, "lng": -0.0937, "locationPrecision": "street"
+      },
+      "notes": ["Sold at auction: archived, not shown to investors."]
+    },
+    {
+      "page": 16, "section": "Auctions", "photo": ["p16-1"], "knightFrankSale": true, "status": "sold",
+      "printed": {
+        "title": "DEINIOL SHOPPING CENTRE, HIGH STREET, BANGOR, GWYNEDD COUNTY, LL57 1NW",
+        "price": "Sold at Auction £1,155,000",
+        "bullets": { "Property": "Shopping centre with 26 Retail units and a car park 100 + spaces", "Tenure": "Freehold", "Tenancy": "Tenanted" }
+      },
+      "interpreted": {
+        "id": "deiniol-shopping-centre-bangor", "name": "Deiniol Shopping Centre", "address": "High Street, Bangor LL57 1NW", "city": "Bangor",
+        "assetClass": "retail", "subType": "Shopping centre (26 units)",
+        "price": 1155000, "priceType": "sold", "sizeSqft": null, "tenure": "freehold", "tenants": "Tenanted",
+        "yield": null, "income": null,
+        "lat": 53.227, "lng": -4.129, "locationPrecision": "street"
+      },
+      "notes": ["Sold at auction: archived, not shown to investors."]
+    },
+    {
+      "page": 16, "section": "Auctions", "photo": ["p16-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "4 UNION ROAD, STOCKWELL, LONDON, SW4 6JP",
+        "price": "Guide Price: £460,000+",
+        "bullets": { "Property": "A studio of 1,712 sq ft over 3 floors in Stockwell, with prior approval for residential use. EPC Rating A", "Tenure": "Long Leasehold", "Tenancy": "Vacant" }
+      },
+      "interpreted": {
+        "id": "4-union-road-stockwell", "name": "4 Union Road", "address": "4 Union Road, Stockwell, London SW4 6JP", "city": "London",
+        "assetClass": "other", "subType": "Studio with residential prior approval (auction lot)",
+        "price": 460000, "priceType": "guide", "sizeSqft": 1712, "tenure": "leasehold", "tenants": "Vacant",
+        "yield": null, "income": null,
+        "lat": 51.4694, "lng": -0.1282, "locationPrecision": "postcode"
+      },
+      "notes": ["Guide price '£460,000+' recorded as a £460,000 guide."]
+    },
+    {
+      "page": 17, "section": "Alternative", "photo": ["p17-1"], "knightFrankSale": true,
+      "printed": {
+        "title": "TRAVELODGE EDINBURGH ROSE STREET",
+        "price": "£6,930,000 / 6.20% NIY",
+        "bullets": { "Property": "Long-let hotel in the heart of Edinburgh city centre, subject to 5 yearly uncapped RPI reviews", "Size": "43 beds & one retail unit", "Tenure": "Heritable Interest (Freehold)", "Tenant": "Travelodge Hotels Ltd", "Term / WAULT": "20.1 years", "Rent": "£458,479 pa" }
+      },
+      "interpreted": {
+        "id": "travelodge-edinburgh-rose-street", "name": "Travelodge Edinburgh Rose Street", "address": "Rose Street, Edinburgh", "city": "Edinburgh",
+        "assetClass": "hotels", "subType": "Hotel (single-let) with retail unit",
+        "price": 6930000, "priceType": "asking", "sizeSqft": null, "tenure": "freehold", "tenants": "Travelodge Hotels Ltd", "wault": 20.1,
+        "yield": 6.2, "income": 458479, "incomeType": "rent",
+        "lat": 55.9525, "lng": -3.201, "locationPrecision": "street"
+      },
+      "notes": ["Heritable interest is the Scottish equivalent of freehold.", "Size given as '43 beds & one retail unit', not floor area."]
+    },
+    {
+      "page": 17, "section": "Alternative", "photo": ["p17-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "140 MINORIES & 8 INDIA STREET",
+        "price": "£19,250,000 / 6.06% NIY",
+        "bullets": { "Property": "Rare aparthotel and restaurant opportunity located in the City of London with the apartments operating under the Kula brand", "Size": "33 apartments", "Tenure": "Freehold", "Tenant": "Stay&Co UK Ltd (guarantee by Gold Tree Accommodation Limited)", "Term / WAULT": "4.7 years", "Rent": "£1,245,000 pa" }
+      },
+      "interpreted": {
+        "id": "140-minories", "name": "140 Minories & 8 India Street", "address": "140 Minories, City of London", "city": "London",
+        "assetClass": "hotels", "subType": "Aparthotel and restaurant",
+        "price": 19250000, "priceType": "asking", "sizeSqft": null, "tenure": "freehold", "tenants": "Stay&Co UK Ltd (guaranteed by Gold Tree Accommodation Limited)", "wault": 4.7,
+        "yield": 6.06, "income": 1245000, "incomeType": "rent",
+        "lat": 51.5115, "lng": -0.0745, "locationPrecision": "street"
+      },
+      "notes": ["Size given as 33 apartments, not floor area."]
+    },
+    {
+      "page": 17, "section": "Alternative", "photo": ["p17-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "PREMIER INN WEST THURROCK",
+        "price": "£14,980,000 / 6.50% NIY",
+        "bullets": { "Property": "A strategic London M25 orbital hotel with attractive 5 yearly RPI reviews and significant tenant investment into the building", "Size": "193 beds", "Tenure": "Freehold", "Tenant": "Premier Inn Hotels Ltd", "Term / WAULT": "10 years", "Rent": "£1,040,020 (topped-up) pa" }
+      },
+      "interpreted": {
+        "id": "premier-inn-west-thurrock", "name": "Premier Inn West Thurrock", "address": "West Thurrock, Essex", "city": "West Thurrock",
+        "assetClass": "hotels", "subType": "Hotel (single-let)",
+        "price": 14980000, "priceType": "asking", "sizeSqft": null, "tenure": "freehold", "tenants": "Premier Inn Hotels Ltd", "wault": 10,
+        "yield": 6.5, "income": 1040020, "incomeType": "rent",
+        "lat": 51.48, "lng": 0.275, "locationPrecision": "town"
+      },
+      "notes": ["Rent is 'topped-up', as printed."]
+    },
+    {
+      "page": 18, "section": "Hotels", "photo": ["p18-1"], "knightFrankSale": true,
+      "printed": {
+        "title": "THEOBALDS PARK ESTATE",
+        "price": "Guide Price: £12,500,000",
+        "bullets": { "Size": "A Georgian mansion house set in 55 acres of grounds with 140 en-suite bedrooms, free of any management.", "Tenure": "Freehold", "Sale Type": "Vacant Possession", "Comments": "Traded successfully as a business under two different operators and received approx £8m of CapEx in 2020. Close proximity to (Junc 25) M25 (1.6 miles) and central London (15 miles) to the south. Built area comprising approx. 106,960 sq. ft (GIA). Two restaurant offerings and substantial meeting and events facilities comprising 16 function rooms. Gym, dry spa and outdoor pool (lido). Considerable future development in the vicinity of the hotel ($1bn Google data centre, Sunset Studios & Theobalds Enterprise Park)" }
+      },
+      "interpreted": {
+        "id": "theobalds-park-estate", "name": "Theobalds Park Estate", "address": "Near M25 Junction 25, Hertfordshire", "city": "Cheshunt",
+        "assetClass": "hotels", "subType": "Country house hotel (vacant possession)",
+        "price": 12500000, "priceType": "guide", "sizeSqft": 106960, "sizeBasis": "GIA", "keys": 140, "tenure": "freehold", "tenants": "Vacant possession",
+        "yield": null, "income": null,
+        "lat": 51.7, "lng": -0.062, "locationPrecision": "town"
+      },
+      "notes": ["The PDF gives the location only as near M25 Junction 25; the town (Cheshunt) comes from public knowledge of the estate and is approximate.", "Sold with vacant possession: no income or yield."]
+    },
+    {
+      "page": 18, "section": "Hotels", "photo": ["p18-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "LEONARDO HEATHROW HOTEL",
+        "price": "Guide Price: £30,000,000",
+        "bullets": { "Size": "A purpose built hotel with 230 en-suite bedrooms, fully refurbished in 2019/2020 on a 2.42 acre site", "Tenure": "Freehold", "Sale Type": "Sale subject to RPI indexed linked lease to Leonardo with just over 15 years remaining. Option to secure vacant possession by exercising a Landlord Only break clause", "Comments": "Strategically located on the Bath Road within a 5 minute shuttle bus ride from Terminals 2 & 3 of Heathrow Airport. Bar lounge with seating for approx. 50 people and restaurant with approx. 140 covers. 14 meeting and conference rooms. A well-equipped fitness area. Passing rent of £1,700,000, expected to increase to over £2 million at the next rent review in March 2025" }
+      },
+      "interpreted": {
+        "id": "leonardo-heathrow-hotel", "name": "Leonardo Heathrow Hotel", "address": "Bath Road, Heathrow", "city": "London (Heathrow)",
+        "assetClass": "hotels", "subType": "Airport hotel (single-let)",
+        "price": 30000000, "priceType": "guide", "sizeSqft": null, "keys": 230, "tenure": "freehold", "tenants": "Leonardo", "wault": 15,
+        "yield": null, "income": 1700000, "incomeType": "rent",
+        "lat": 51.481, "lng": -0.44, "locationPrecision": "street"
+      },
+      "notes": ["No yield published: calculated as passing rent ÷ guide price and flagged as calculated.", "Lease 'just over 15 years remaining' recorded as a 15-year WAULT."]
+    },
+    {
+      "page": 18, "section": "Hotels", "photo": ["p18-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "DUCHALLY COUNTRY ESTATE",
+        "price": "Guide Price: £5,750,000",
+        "bullets": { "Size": "27-acre estate, 9 bedroom hotel, with 27 lodges included.", "Tenure": "Freehold", "Sale Type": "We are selling the shares in the Special Purchase Vehicle that holds the property", "Comments": "An elegant estate at the foot of the Scottish Highlands in Gleneagles, approx. 40 miles from both Edinburgh and Glasgow. 27 lodges included with the sale, a further 24 within a leaseback programme providing income for the business. Planning permission for 40 apartments. A well-equipped leisure complex including a gym, steam room, sauna, pool and hot tub. A gatehouse converted into a Gin Distillery. Potential for future growth including lodge refurbishment, purchase further lodges on site and implement of additional bedrooms in the main hotel." }
+      },
+      "interpreted": {
+        "id": "duchally-country-estate", "name": "Duchally Country Estate", "address": "Gleneagles, Perthshire", "city": "Gleneagles",
+        "assetClass": "hotels", "subType": "Country estate hotel with lodges (share sale)",
+        "price": 5750000, "priceType": "guide", "sizeSqft": null, "keys": 9, "tenure": "freehold", "tenants": "Owner-operated business",
+        "yield": null, "income": null,
+        "lat": 56.28, "lng": -3.72, "locationPrecision": "town"
+      },
+      "notes": ["Sold as shares in the property-holding company (SPV), as printed.", "No income published."]
+    },
+    {
+      "page": 22, "section": "Residential Tenanted Investment", "photo": ["p22-1"], "knightFrankSale": true,
+      "printed": {
+        "title": "UPPER GROSNEVOR STREET - MAYFAIR",
+        "price": "Guiding: £36,000,000 (STC)",
+        "bullets": { "Size": "5 residential units (4 flats and 1 town house)", "Tenure": "Freehold", "Comments": "Magnificent stone-fronted residential building, originally constructed in 1911-12. Corner plot on the junction of Upper Grosvenor Street and Park Street in super prime Mayfair. Currently arranged as five substantial apartments extending to 1,243.1 sq m (13,381 sq ft) NSA. Significant refurbishment / redevelopment opportunity with potential for subdivision of apartments and the creation of a roof terrace 1,468.2 sq m (15,804 sq ft) GIA, including common areas" }
+      },
+      "interpreted": {
+        "id": "upper-grosvenor-street-mayfair", "name": "Upper Grosvenor Street", "address": "Upper Grosvenor Street and Park Street, Mayfair, London", "city": "London",
+        "assetClass": "other", "subType": "Residential building (5 units)",
+        "price": 36000000, "priceType": "guide", "sizeSqft": 13381, "sizeBasis": "NSA", "tenure": "freehold",
+        "yield": null, "income": null,
+        "lat": 51.511, "lng": -0.154, "locationPrecision": "street"
+      },
+      "notes": ["Title prints 'GROSNEVOR'; corrected to Grosvenor (the body text spells it correctly).", "'STC' (subject to contract) guide price.", "No rent published."]
+    },
+    {
+      "page": 22, "section": "Residential Tenanted Investment", "photo": ["p22-2"], "knightFrankSale": true,
+      "printed": {
+        "title": "STRATHMORE COURT – REGENT PARK",
+        "price": "Guiding: £60,000,000 (STC)",
+        "bullets": { "Size": "21 residential units and 10 retail totalling 39,039 sq ft NSA.", "Tenure": "Freehold", "Comments": "GIA of the existing building totals 50,375 sq ft. 10 retail units totalling 5,020 sq ft, let on commercial tenancies. An ERV* of £41,981 per week or £2,183,024 p.a. (including commercial) in current condition. Refurbishing the existing apartments would give an estimated residential ERV* of £2.6m. A full refurbishment and redevelopment of the building would provide an ERV* of between £4.1m to £4.7m, depending on specification." }
+      },
+      "interpreted": {
+        "id": "strathmore-court-regents-park", "name": "Strathmore Court", "address": "Regent's Park, London", "city": "London",
+        "assetClass": "mixed-use", "subType": "Residential and retail (21 flats, 10 shops)",
+        "price": 60000000, "priceType": "guide", "sizeSqft": 39039, "sizeBasis": "NSA", "tenure": "freehold",
+        "yield": null, "income": null,
+        "lat": 51.529, "lng": -0.164, "locationPrecision": "town"
+      },
+      "notes": ["Only an estimated rental value (ERV) is published, not passing rent, so no income or yield is shown.", "Residential with ground-floor retail: classed as Mixed Use."]
+    },
+    {
+      "page": 22, "section": "Residential Tenanted Investment", "photo": ["p22-3"], "knightFrankSale": true,
+      "printed": {
+        "title": "38 HEATH DRIVE – WEST HAMPSTEAD",
+        "price": "Guiding: £20,000,000 ( STC)",
+        "bullets": { "Size": "21 residential units totalling 22,112 sq ft NSA ) and 27,002 square feet (GIA)", "Tenure": "Freehold", "Comments": "Comprising: 3 × one bedroom, 13 × two-bedroom, 5 × three-bedroom units. The Property practically completed in 2017. The building comprises apartments from the lower ground to the fourth floor. Nine apartments benefit from terraces, balconies or access to the garden and there is an elevator to provide access to every level. Fully occupied producing £943,541 per annum with an Estimated Rental Pricing (ERP) of c.£1,000,000 per annum." }
+      },
+      "interpreted": {
+        "id": "38-heath-drive-west-hampstead", "name": "38 Heath Drive", "address": "38 Heath Drive, West Hampstead, London", "city": "London",
+        "assetClass": "other", "subType": "Residential investment (21 flats)",
+        "price": 20000000, "priceType": "guide", "sizeSqft": 22112, "sizeBasis": "NSA", "tenure": "freehold", "occupancy": 100, "yearBuilt": 2017,
+        "yield": null, "income": 943541, "incomeType": "rent",
+        "lat": 51.553, "lng": -0.189, "locationPrecision": "street"
+      },
+      "notes": ["No yield published: calculated as rent ÷ guide price and flagged as calculated.", "'Practically completed in 2017' recorded as year built 2017."]
+    }
+  ],
+  "excluded": [
+    { "page": 19, "title": "Beach Lane, Beach, nr Bath", "reason": "Private country house: a home for buyers, not an investment." },
+    { "page": 19, "title": "Hamilton Terrace, St John's Wood", "reason": "Private house: a home for buyers, not an investment." },
+    { "page": 19, "title": "Hyde Park Gate, Kensington", "reason": "Private house: a home for buyers, not an investment." },
+    { "page": 20, "title": "Allen House, Kensington", "reason": "New-build apartments sold individually ('prices from'), not an investment." },
+    { "page": 20, "title": "Chelsea Barracks, Belgravia", "reason": "New-build apartments sold individually ('prices from'), not an investment." },
+    { "page": 20, "title": "The OWO, Whitehall", "reason": "Branded residences sold individually ('prices from'), not an investment." },
+    { "page": 21, "title": "The Ariel, Television Centre", "reason": "New-build apartments sold individually ('prices from'), not an investment." },
+    { "page": 21, "title": "The Edit, South Bank", "reason": "New-build apartments sold individually ('prices from'), not an investment." },
+    { "page": 21, "title": "Canary Wharf Estate, E14", "reason": "New-build apartments sold individually ('prices from'), not an investment." }
+  ]
+}

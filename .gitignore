@@ -22,3 +22,6 @@ next-env.d.ts
 !.env.example
 coverage/
 *.pem
+
+# Original source documents (kept out of git; transcribed into data/source/*.json)
+data/source/raw/

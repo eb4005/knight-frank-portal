@@ -153,8 +153,9 @@ export function Portal({
         )}
 
         <p className="mt-10 text-xs text-muted-foreground">
-          Sample data. Prices are shown in each listing&apos;s own currency; price filters
-          convert at fixed demo exchange rates.
+          UK listings: Knight Frank Private Office tracker, October 2024, figures as published.
+          Other regions: fictional sample data. Prices are shown in each listing&apos;s own
+          currency; price filters convert at fixed demo exchange rates.
         </p>
       </section>
     </div>

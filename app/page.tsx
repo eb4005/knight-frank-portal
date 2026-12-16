@@ -95,8 +95,9 @@ export default async function InvestorHome() {
             })}
           </div>
           <p className="mt-8 text-xs text-muted-foreground">
-            All listings and photographs on this prototype are sample data. Photos are
-            illustrative public-domain stock images and do not show the actual assets.
+            UK listings are real Knight Frank opportunities from the Private Office tracker
+            (October 2024), with photos from the same document. Listings in every other region
+            are fictional sample data with illustrative stock photos, labelled &ldquo;Sample data&rdquo;.
           </p>
         </section>
       </main>

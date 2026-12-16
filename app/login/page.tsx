@@ -53,7 +53,8 @@ export default function LoginPage() {
           </p>
           <LoginForm demoAccounts={listDemoAccounts()} />
           <p className="mt-8 text-center text-[11px] text-muted-foreground/80">
-            Prototype · all people, companies and data are sample data
+            Prototype · people and companies are fictional · UK listings from Knight Frank&apos;s
+            October 2024 tracker; other regions are sample data
           </p>
         </div>
       </section>

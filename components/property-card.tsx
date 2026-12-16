@@ -1,7 +1,7 @@
 import { Check, Lock, LockOpen } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatArea, formatMoney, formatYield } from "@/lib/format";
+import { formatMoney, formatPrice, formatSize, formatYield } from "@/lib/format";
 import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Listing, LockedTeaser } from "@/lib/filters";
 import type { Property } from "@/lib/types";
@@ -59,7 +59,7 @@ export function PropertyCard({
             )}
           </span>
         )}
-        {p.isSample && <SampleTag />}
+        {p.isSample ? <SampleTag /> : p.imageCaption && <SampleTag label={p.imageCaption} />}
       </div>
 
       <div className="flex flex-1 flex-col p-5">
@@ -71,21 +71,22 @@ export function PropertyCard({
         </h3>
 
         <dl className="mt-4 grid grid-cols-3 gap-3 border-y py-3.5">
-          <Metric label="Price" value={formatMoney(p.price, p.currency)} />
+          {/* A dash means the figure is not published (or, for development deals, no income yet). */}
+          <Metric label={p.priceType === "guide" ? "Guide" : "Price"} value={formatPrice(p)} />
           <Metric
-            label="Yield"
-            value={p.yield == null ? "Dev." : formatYield(p.yield)}
+            label={p.yieldCalculated ? "Yield (gross)" : "Yield"}
+            value={p.yield == null ? "–" : formatYield(p.yield)}
             emphasis
           />
           <Metric
             label="Income"
-            value={p.netIncome ? formatMoney(p.netIncome, p.currency) : "n/a"}
+            value={p.netIncome == null ? "–" : formatMoney(p.netIncome, p.currency)}
           />
         </dl>
 
         <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            {formatArea(p.size)} · <span className="capitalize">{p.tenure}</span>
+          <span className="first-letter:uppercase">
+            {[formatSize(p), p.tenure].filter(Boolean).join(" · ")}
           </span>
           {fitsMandate && (
             <span className="inline-flex items-center gap-1 font-medium text-brand-navy">
@@ -135,10 +136,11 @@ export function placeName(p: Pick<Property, "city" | "country">) {
   return p.city === p.country ? p.city : `${p.city}, ${p.country}`;
 }
 
-function SampleTag() {
+/** Small label on a photo: "Sample data" by default, or e.g. "Architect's CGI". */
+function SampleTag({ label = "Sample data" }: { label?: string }) {
   return (
     <span className="absolute bottom-2.5 left-3 rounded bg-black/45 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/90 backdrop-blur-sm">
-      Sample data
+      {label}
     </span>
   );
 }

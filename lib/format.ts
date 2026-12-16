@@ -1,4 +1,4 @@
-import type { Currency } from "./types";
+import type { Currency, Property } from "./types";
 
 // Display helpers. Prices always show in the listing's own currency.
 
@@ -49,4 +49,46 @@ export function priceBand(price: number, currency: Currency) {
   // "SAR 500m–SAR 750m" → "SAR 500m–750m"
   const label = `${from}–${to.startsWith(`${currency} `) ? to.slice(4) : to}`;
   return { low, high, label };
+}
+
+// --- Listing figures that may be missing -------------------------------------
+// Real listings do not always publish every figure (price on application, rent
+// not stated, size given as "193 beds"). These helpers show what is published
+// and say plainly when something is not, so no figure is ever invented.
+
+type Figures = Pick<
+  Property,
+  "price" | "priceType" | "currency" | "netIncome" | "yield" | "yieldCalculated" | "size" | "sizeSqft" | "sizeBasis" | "strategy"
+>;
+
+/** "£7.5m", or "POA" when the price is on application. */
+export function formatPrice(p: Figures) {
+  return p.price == null ? "POA" : formatMoney(p.price, p.currency);
+}
+
+/** Label for the price figure: "Asking price", "Guide price", "Sold for", "Price". */
+export function priceLabel(p: Figures) {
+  if (p.priceType === "guide") return "Guide price";
+  if (p.priceType === "sold") return "Sold for";
+  if (p.priceType === "poa") return "Price";
+  return "Asking price";
+}
+
+/** Yield, "n/a" for development deals (no income yet), "Not stated" otherwise. */
+export function formatYieldOf(p: Figures) {
+  if (p.yield != null) return formatYield(p.yield);
+  return p.strategy === "Development" ? "n/a" : "Not stated";
+}
+
+/** Income, "n/a" for development deals, "Not stated" when not published. */
+export function formatIncome(p: Figures) {
+  if (p.netIncome != null) return formatMoney(p.netIncome, p.currency);
+  return p.strategy === "Development" ? "n/a" : "Not stated";
+}
+
+/** The published size: "54,615 sq ft" for UK listings, "68,000 sq m" otherwise; null if none. */
+export function formatSize(p: Figures) {
+  if (p.sizeSqft) return `${p.sizeSqft.toLocaleString("en-GB")} sq ft`;
+  if (p.size != null) return formatArea(p.size);
+  return null;
 }

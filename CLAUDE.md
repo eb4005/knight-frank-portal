@@ -177,7 +177,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Animation | **Framer Motion** |
 | Globe | **globe.gl** (three.js), client-only dynamic import |
 | Map view | Leaflet + OpenStreetMap (or Mapbox if a token is provided) |
-| Data | Knight Frank sample dataset → cleaned to `data/properties.json` (or SQLite) |
+| Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
 | AI | Anthropic Claude or OpenAI via a Next.js API route, function calling |
 | Auth | NextAuth credentials provider (or signed cookie) + middleware route protection; demo users in `data/users.json` |
 | State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookie per user for NDA status** (so the server can unlock confidential details; changed from local storage in Phase 6, see NOTES.md) |
@@ -199,7 +199,7 @@ app/
   api/admin/extract/route.ts # PDF → listing fields
 components/  (FilterBar, PropertyCard, LockedCard, AssistantPanel, Globe, CompareTable, ...)
 lib/         (filters.ts, currency.ts, search.ts, auth.ts, fallbackParser.ts)
-data/        (properties.json, users.json, fx.json)
+data/        (kf-properties.json, sample-properties.json, source/, users.json, fx.json)
 middleware.ts
 ```
 
@@ -207,7 +207,7 @@ middleware.ts
 
 ## 9. Data
 
-Knight Frank will provide a sample dataset (format TBC). Its job: populate cards, filters and detail pages; be the only source the AI searches; make the demo realistic.
+Knight Frank provided a UK dataset (PDF tracker, October 2024; see NOTES.md for the import and cleaning). Its job: populate cards, filters and detail pages; be the only source the AI searches; make the demo realistic.
 
 Target schema (adapt to their columns, keep the original values):
 ```
@@ -259,8 +259,8 @@ Always keep a deployed, working version. Never leave the app broken between phas
 - Keep a running `NOTES.md`: decisions made, AI tools used for what, and hours per session (for the technical note).
 
 ## 13. Open items
-- [ ] Knight Frank sample dataset (format?)
-- [ ] Knight Frank brand examples (colours, fonts, logo)
-- [ ] Property images (theirs or licensed stock, labelled as samples)
+- [x] Knight Frank sample dataset: received 2026-12-16 as a 23-page PDF (UK only). Imported as real UK listings; other regions stay fictional placeholders, as Knight Frank suggested. See NOTES.md.
+- [ ] Knight Frank brand examples (colours, fonts, logo): logo SVG received; redesign ("Capital Access") pending Edwin's go-ahead
+- [x] Property images: UK photos from the KF PDF; other regions CC0 stock labelled as samples
 - [ ] Display currency preference
 - [ ] AI provider and API key

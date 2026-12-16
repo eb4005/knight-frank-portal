@@ -11,7 +11,7 @@ import {
   type PDFFont,
   type PDFPage,
 } from "pdf-lib";
-import { formatArea, formatMoney, formatYield } from "./format";
+import { formatIncome, formatPrice, formatSize, formatYieldOf, priceLabel } from "./format";
 import { assetClassLabel, regionLabel } from "./taxonomy";
 import type { Property, User } from "./types";
 
@@ -57,7 +57,7 @@ export async function buildImPdf(
   opts: { origin: string; ndaSignedAt?: string },
 ) {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${p.name}: Information Memorandum (sample)`);
+  doc.setTitle(`${p.name}: Information Memorandum (${p.isSample ? "sample" : "prototype"})`);
   doc.setAuthor("Knight Frank (prototype)");
   const page = doc.addPage([W, H]);
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
@@ -71,7 +71,7 @@ export async function buildImPdf(
   page.drawRectangle({ x: 0, y: H - 72, width: W, height: 72, color: NAVY });
   page.drawRectangle({ x: M, y: H - 48, width: 3, height: 22, color: RED });
   text(page, "Knight Frank", M + 10, H - 44, 18, serif, rgb(1, 1, 1));
-  const tag = "INFORMATION MEMORANDUM  ·  SAMPLE";
+  const tag = `INFORMATION MEMORANDUM  ·  ${p.isSample ? "SAMPLE" : "PROTOTYPE"}`;
   text(page, tag, W - M - bold.widthOfTextAtSize(tag, 8), H - 41, 8, bold, rgb(1, 1, 1));
 
   let y = H - 108;
@@ -79,7 +79,7 @@ export async function buildImPdf(
   y -= 30;
   text(page, p.name, M, y, 24, serif);
   y -= 18;
-  text(page, `${assetClassLabel(p.assetClass)}  ·  ${p.subType}  ·  ${p.strategy}`, M, y, 10, sans, GREY);
+  text(page, [assetClassLabel(p.assetClass), p.subType, p.strategy].filter(Boolean).join("  ·  "), M, y, 10, sans, GREY);
 
   // Main photo
   y -= 16;
@@ -108,10 +108,10 @@ export async function buildImPdf(
   // Key figures
   y -= 22;
   const figures: [string, string][] = [
-    ["Asking price", formatMoney(p.price, p.currency)],
-    ["Net income p.a.", p.netIncome ? formatMoney(p.netIncome, p.currency) : "n/a (development)"],
-    ["Net initial yield", formatYield(p.yield)],
-    [`Size (${p.sizeBasis})`, formatArea(p.size)],
+    [priceLabel(p), formatPrice(p)],
+    [p.incomeType === "noi" ? "Net operating income" : p.incomeType === "rent" ? "Rent p.a." : "Net income p.a.", formatIncome(p)],
+    [p.yieldCalculated ? "Gross yield (calc.)" : "Net initial yield", formatYieldOf(p)],
+    [p.sizeBasis ? `Size (${p.sizeBasis})` : "Size", formatSize(p) ?? "Not stated"],
     ["Tenure", p.tenure === "leasehold" && p.leaseYearsRemaining ? `Leasehold, ${p.leaseYearsRemaining} yrs` : cap(p.tenure)],
     ["WAULT", p.wault ? `${p.wault} years` : "n/a"],
     ["Occupancy", p.occupancy ? `${p.occupancy}%` : "n/a"],
@@ -153,7 +153,9 @@ export async function buildImPdf(
     `Prepared for ${user.name}, ${user.organisation}  ·  Issued ${issued}${
       opts.ndaSignedAt ? "  ·  Confidential: released under NDA" : ""
     }`,
-    "Sample document for the Knight Frank investment portal prototype. The property and all figures are fictional sample data.",
+    p.isSample
+      ? "Sample document for the Knight Frank investment portal prototype. The property and all figures are fictional sample data."
+      : `Prototype IM generated from the Knight Frank Private Office Commercial Opportunity Tracker, October 2024 (page ${p.source?.page}). Figures as published.`,
   ];
   footer.forEach((line, k) => text(page, line, M, 50 - k * 12, 7, sans, GREY));
 
