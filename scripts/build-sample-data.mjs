@@ -525,6 +525,45 @@ const confidential = new Set([
 
 const underOffer = new Set(["brickell-bay-hotel"]);
 
+// ───────────── Images ─────────────
+// Sample photos are CC0 / public domain stock (see public/images/credits.json),
+// illustrative only: they do not show the actual (fictional) buildings.
+const IMG = (key) => `/images/properties/${key}.jpg`;
+const range = (prefix, n) => Array.from({ length: n }, (_, k) => `${prefix}-${k + 1}`);
+const POOLS = {
+  industrial: range("industrial", 5),
+  datacentre: range("datacentre", 3),
+  office: [...range("office", 7), "city-1", "city-2"],
+  resort: ["hotel-2", "hotel-3", "hotel-4", "hotel-5", "hotel-7", "hotel-8"],
+  cityHotel: ["hotel-1", "hotel-6", "city-1", "city-2"],
+  retail: range("retail", 3),
+  mixed: range("mixed", 7),
+  education: ["education-1", "education-2", "mixed-6"],
+  care: ["mixed-6", "mixed-7", "mixed-5"],
+};
+const RESORT_HOTELS = new Set([
+  "alfama-riverside-hotel", "brickell-bay-hotel", "marina-crescent-hotel", "saadiyat-shore-resort",
+  "seminyak-beach-resort", "broadbeach-ocean-hotel", "waterfront-bay-hotel",
+]);
+
+function poolFor(l) {
+  if (l.subType.toLowerCase().includes("data centre")) return POOLS.datacentre;
+  if (l.assetClass === "industrial") return POOLS.industrial;
+  if (l.assetClass === "offices") return POOLS.office;
+  if (l.assetClass === "hotels") return RESORT_HOTELS.has(l.id) ? POOLS.resort : POOLS.cityHotel;
+  if (l.assetClass === "retail") return POOLS.retail;
+  if (l.assetClass === "mixed-use") return POOLS.mixed;
+  if (/care/i.test(l.subType)) return POOLS.care;
+  if (/school|education|student/i.test(l.subType)) return POOLS.education;
+  return POOLS.office; // e.g. life sciences
+}
+
+/** Main photo + two gallery photos, rotated so neighbours in a pool differ. */
+function imagesFor(l, i) {
+  const pool = poolFor(l);
+  return [0, 1, 2].map((k) => IMG(pool[(i + k) % pool.length]));
+}
+
 // ───────────── Build ─────────────
 const round = (n) => Math.round(n);
 const errors = [];
@@ -568,7 +607,7 @@ const properties = listings.map((l, i) => {
     summary: l.summary,
     description: l.description,
     highlights: l.highlights,
-    images: [],
+    images: imagesFor(l, i),
     lat: l.lat,
     lng: l.lng,
     confidential: confidential.has(l.id),
