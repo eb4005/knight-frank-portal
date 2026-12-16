@@ -1,0 +1,21 @@
+{
+  "_note": "Fixed DEMO exchange rates: US dollars per 1 unit of each currency. Used only to compare and filter prices across currencies. Prices are always displayed in their original currency. In production these would come from a daily FX feed.",
+  "_asOf": "2026-12-01",
+  "rates": {
+    "USD": 1,
+    "EUR": 1.08,
+    "GBP": 1.27,
+    "AED": 0.2723,
+    "SAR": 0.2667,
+    "SGD": 0.74,
+    "HKD": 0.128,
+    "JPY": 0.0067,
+    "AUD": 0.66,
+    "ZAR": 0.054,
+    "KES": 0.0077,
+    "INR": 0.012,
+    "BRL": 0.18,
+    "CAD": 0.73,
+    "MXN": 0.055
+  }
+}
