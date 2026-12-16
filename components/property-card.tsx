@@ -1,4 +1,4 @@
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, LockOpen } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatArea, formatMoney, formatYield } from "@/lib/format";
@@ -48,9 +48,15 @@ export function PropertyCard({
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-brand-navy shadow-sm ring-1 ring-black/10">
           {assetClassLabel(p.assetClass, true)}
         </span>
-        {p.status === "under-offer" && (
-          <span className="absolute right-3 top-3 rounded-full bg-brand-navy px-2.5 py-1 text-[11px] font-medium text-white">
-            Under offer
+        {(p.status === "under-offer" || p.confidential) && (
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-brand-navy px-2.5 py-1 text-[11px] font-medium text-white">
+            {p.status === "under-offer" ? (
+              "Under offer"
+            ) : (
+              <>
+                <LockOpen className="size-3" /> Confidential
+              </>
+            )}
           </span>
         )}
         {p.isSample && <SampleTag />}

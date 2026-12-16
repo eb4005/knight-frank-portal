@@ -1,4 +1,5 @@
 // Signing and verifying the session token (a JWT signed with AUTH_SECRET).
+// getKey() is also used to sign the NDA record (lib/nda.ts).
 // Kept free of Next.js request APIs so both proxy.ts and server code can use it.
 import { jwtVerify, SignJWT } from "jose";
 import type { Role } from "./types";
@@ -11,7 +12,7 @@ export type SessionPayload = {
   role: Role;
 };
 
-function getKey() {
+export function getKey() {
   const secret =
     process.env.AUTH_SECRET ??
     // Local development only: production must set AUTH_SECRET (Vercel env var).

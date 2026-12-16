@@ -2,6 +2,7 @@ import "server-only";
 import fxData from "@/data/fx.json";
 import type { Listing } from "./filters";
 import { priceBand } from "./format";
+import { canSeeDetails, type NdaRecord } from "./nda";
 import { fitsMandate, mandateScore } from "./recommend";
 import { ASSET_CLASS_IMAGE } from "./taxonomy";
 import type { Currency, Property, User } from "./types";
@@ -12,12 +13,12 @@ const FX = fxData.rates as Record<Currency, number>;
  * Turn properties into what a given user may see. This runs on the server, so
  * for an investor a confidential deal is reduced to a teaser (region, asset
  * class, price band) before anything is sent to the browser. Staff see all.
- * (Phase 6 adds NDA unlocking: signed deals will be passed through in full.)
+ * Deals the investor has signed an NDA for are passed through in full.
  */
-export function toListings(properties: Property[], user: User): Listing[] {
+export function toListings(properties: Property[], user: User, ndas: NdaRecord): Listing[] {
   const m = user.role === "investor" ? user.mandate : undefined;
   return properties.map((p): Listing => {
-    const locked = user.role === "investor" && p.confidential;
+    const locked = !canSeeDetails(user, p, ndas);
     const match = m ? mandateScore(p, m, locked) : 0;
     if (!locked) return { locked: false, property: p, fits: m ? fitsMandate(p, m) : false, match };
 

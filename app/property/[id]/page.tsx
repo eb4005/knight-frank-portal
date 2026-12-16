@@ -1,35 +1,538 @@
+import {
+  Check,
+  ChevronRight,
+  Download,
+  FileText,
+  Lock,
+  LockOpen,
+  MapPin,
+  Minus,
+  Phone,
+} from "lucide-react";
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
-import { requireUser } from "@/lib/auth";
+import { MoneyText, placeName } from "@/components/property-card";
+import { EnquiryDialog } from "@/components/property/enquiry-dialog";
+import { NdaDialog } from "@/components/property/nda-dialog";
+import { SaveButton } from "@/components/property/save-button";
+import { Button } from "@/components/ui/button";
+import { getCurrentUser, requireUser } from "@/lib/auth";
+import { formatArea, formatMoney, formatYield, priceBand } from "@/lib/format";
+import { canSeeDetails, getNdas } from "@/lib/nda";
 import { getProperty } from "@/lib/properties";
+import { mandateFit } from "@/lib/recommend";
+import { ASSET_CLASS_IMAGE, assetClassLabel, regionLabel } from "@/lib/taxonomy";
+import type { Mandate, Property, User } from "@/lib/types";
+import { findUserById } from "@/lib/users";
+import { cn } from "@/lib/utils";
+import { type EnquiryState, sendEnquiry, signNda } from "./actions";
 
-// Placeholder: the full institutional detail page (gallery, metrics, highlights,
-// NDA gate, IM download, enquiry) is built in Phase 6.
+// The property page. Access is decided here on the server: an investor sees a
+// confidential deal's details only after signing its NDA.
+
+type Enquire = (prev: EnquiryState, form: FormData) => Promise<EnquiryState>;
+
+export async function generateMetadata({ params }: PageProps<"/property/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const p = getProperty(id);
+  const user = await getCurrentUser();
+  if (!p || !user) return {};
+  const unlocked = canSeeDetails(user, p, await getNdas(user));
+  // The tab title must not reveal a confidential deal either.
+  return { title: `${unlocked ? p.name : "Off-market opportunity"} | Knight Frank` };
+}
+
 export default async function PropertyPage({ params }: PageProps<"/property/[id]">) {
   const user = await requireUser();
   const { id } = await params;
   const p = getProperty(id);
-  if (!p) notFound();
-  const locked = p.confidential && user.role === "investor";
+  if (!p || p.status === "archived") notFound();
+
+  const ndas = await getNdas(user);
+  const unlocked = canSeeDetails(user, p, ndas);
+  const advisor = user.advisorId ? findUserById(user.advisorId) : null;
+  const enquire = sendEnquiry.bind(null, p.id);
 
   return (
     <>
       <AppHeader user={user} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          {locked ? "Confidential opportunity" : `${p.city}, ${p.country}`}
-        </p>
-        <h1 className="mt-3 text-4xl text-brand-navy">
-          {locked ? "Off-market opportunity" : p.name}
-        </h1>
-        <p className="mt-4 max-w-xl text-muted-foreground">
-          The full property page is coming in the next build.
-        </p>
-        <Link href="/" className="mt-8 inline-block text-sm text-brand-navy underline underline-offset-4">
-          ← Back
-        </Link>
+      <main className="flex-1 bg-white">
+        <div className="mx-auto max-w-7xl px-6 pb-16 pt-6">
+          <Breadcrumb p={p} />
+          {unlocked ? (
+            <FullDetail p={p} user={user} advisor={advisor} ndaSignedAt={ndas[p.id]} enquire={enquire} />
+          ) : (
+            <LockedDetail p={p} user={user} advisor={advisor} enquire={enquire} />
+          )}
+        </div>
       </main>
     </>
+  );
+}
+
+/** Links back into the portal at each level, so investors keep their place. */
+function Breadcrumb({ p }: { p: Property }) {
+  const crumbs = [
+    { href: "/portal", label: "Opportunities" },
+    { href: `/portal?region=${p.region}`, label: regionLabel(p.region) },
+    {
+      href: `/portal?region=${p.region}&asset=${p.assetClass}`,
+      label: assetClassLabel(p.assetClass, true),
+    },
+  ];
+  return (
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      {crumbs.map((c, i) => (
+        <span key={c.href} className="inline-flex items-center gap-1">
+          {i > 0 && <ChevronRight className="size-3" />}
+          <Link href={c.href} className="underline-offset-4 hover:text-brand-navy hover:underline">
+            {c.label}
+          </Link>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+// ─── Full details ────────────────────────────────────────────────────────────
+
+function FullDetail({
+  p,
+  user,
+  advisor,
+  ndaSignedAt,
+  enquire,
+}: {
+  p: Property;
+  user: User;
+  advisor: User | null;
+  ndaSignedAt?: string;
+  enquire: Enquire;
+}) {
+  const investor = user.role === "investor";
+  const figures: { label: string; value: string; note?: string; emphasis?: boolean }[] = [
+    {
+      label: "Asking price",
+      value: formatMoney(p.price, p.currency),
+      note: p.currency !== "USD" ? `≈ ${formatMoney(p.priceUsd, "USD")}` : undefined,
+    },
+    {
+      label: "Net income p.a.",
+      value: p.netIncome ? formatMoney(p.netIncome, p.currency) : "n/a",
+      note: p.netIncome ? undefined : "Development",
+    },
+    { label: "Net initial yield", value: formatYield(p.yield), emphasis: true },
+    { label: `Size (${p.sizeBasis})`, value: formatArea(p.size), note: p.keys ? `${p.keys} keys` : undefined },
+    {
+      label: "Tenure",
+      value: p.tenure === "freehold" ? "Freehold" : "Leasehold",
+      note: p.leaseYearsRemaining ? `${p.leaseYearsRemaining} years remaining` : undefined,
+    },
+    {
+      label: p.wault ? "WAULT" : "Occupancy",
+      value: p.wault ? `${p.wault} yrs` : p.occupancy ? `${p.occupancy}%` : "n/a",
+      note: p.wault && p.occupancy ? `${p.occupancy}% occupied` : undefined,
+    },
+  ];
+
+  const details: [string, string | undefined][] = [
+    ["Asset class", assetClassLabel(p.assetClass)],
+    ["Type", p.subType],
+    ["Strategy", p.strategy],
+    ["Year built", p.yearBuilt?.toString()],
+    ["Keys", p.keys?.toString()],
+    ["Occupancy", p.occupancy ? `${p.occupancy}%` : undefined],
+    ["WAULT", p.wault ? `${p.wault} years` : undefined],
+    ["Tenants", p.tenants],
+    ["Listed", longDate(p.listedAt)],
+  ];
+
+  return (
+    <>
+      <header className="mt-5 flex flex-wrap items-end justify-between gap-6">
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            {placeName(p)} · {regionLabel(p.region)}
+          </p>
+          <h1 className="mt-2 text-3xl text-brand-navy md:text-[2.6rem] md:leading-tight">{p.name}</h1>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <Tag>{p.subType}</Tag>
+            <Tag>{p.strategy}</Tag>
+            {p.status === "under-offer" && <Tag dark>Under offer</Tag>}
+            {p.confidential && (
+              <Tag dark>
+                <LockOpen className="size-3" />
+                {ndaSignedAt ? `Confidential · NDA signed ${shortDate(ndaSignedAt)}` : "Confidential"}
+              </Tag>
+            )}
+            {p.isSample && <Tag>Sample data</Tag>}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {investor && <SaveButton userId={user.id} propertyId={p.id} />}
+          <Button variant="outline" size="lg" className="px-4" asChild>
+            <a href={`/property/${p.id}/im`} download>
+              <Download className="size-4" /> Download IM
+            </a>
+          </Button>
+        </div>
+      </header>
+
+      <Gallery images={p.images} name={p.name} />
+
+      <dl className="mt-8 grid grid-cols-2 rounded-lg border sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+        {figures.map((f) => (
+          <div key={f.label} className="p-4 sm:p-5">
+            <dt className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              {f.label}
+            </dt>
+            <dd
+              className={cn(
+                "mt-1 whitespace-nowrap font-heading text-2xl tabular-nums text-brand-navy",
+                f.emphasis && "text-brand-red",
+              )}
+            >
+              <MoneyText value={f.value} />
+            </dd>
+            {f.note && <dd className="mt-0.5 text-xs text-muted-foreground">{f.note}</dd>}
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-12">
+          <Section title="Investment summary">
+            <p className="text-lg leading-relaxed text-foreground/90">{p.summary}</p>
+            <p className="mt-4 leading-relaxed text-muted-foreground">{p.description}</p>
+          </Section>
+
+          <Section title="Key investment highlights">
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {p.highlights.map((h) => (
+                <li key={h} className="flex gap-3 rounded-md bg-brand-stone/70 p-4 text-sm leading-snug">
+                  <Check className="mt-0.5 size-4 shrink-0 text-brand-red" />
+                  {h}
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section title="Property details">
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              {details
+                .filter((d): d is [string, string] => Boolean(d[1]))
+                .map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4 border-b py-2.5 text-sm">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="text-right font-medium text-foreground/90">{v}</dd>
+                  </div>
+                ))}
+            </dl>
+          </Section>
+
+          <Section title="Location">
+            <LocationMap p={p} />
+          </Section>
+        </div>
+
+        <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          {investor && user.mandate && <MandateFit p={p} m={user.mandate} />}
+          {investor ? (
+            <AdvisorCard advisor={advisor}>
+              <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} />
+            </AdvisorCard>
+          ) : (
+            <div className="rounded-lg border bg-brand-stone/60 p-5 text-sm text-muted-foreground">
+              <p className="font-medium text-brand-navy">Staff view</p>
+              <p className="mt-1">
+                You see every detail, including confidential deals. Investor actions
+                (save, NDA, enquiry) are hidden.
+              </p>
+            </div>
+          )}
+          <DocumentsCard id={p.id} />
+        </aside>
+      </div>
+
+      <p className="mt-14 text-xs text-muted-foreground">
+        Sample data: a fictional opportunity for the prototype. Photos are illustrative
+        stock images and do not show the asset.
+      </p>
+    </>
+  );
+}
+
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  const [main, ...rest] = images;
+  return (
+    <div className="mt-6 grid h-72 gap-2 overflow-hidden rounded-lg sm:h-[26rem] sm:grid-cols-3 sm:grid-rows-2">
+      <div className="relative sm:col-span-2 sm:row-span-2">
+        <Image
+          src={main}
+          alt={`${name} (illustrative photo)`}
+          fill
+          priority
+          sizes="(min-width: 640px) 66vw, 100vw"
+          className="object-cover"
+        />
+      </div>
+      {rest.slice(0, 2).map((src) => (
+        <div key={src} className="relative hidden sm:block">
+          <Image src={src} alt="" fill sizes="33vw" className="object-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LocationMap({ p }: { p: Property }) {
+  const d = { lat: 0.012, lng: 0.02 };
+  const bbox = [p.lng - d.lng, p.lat - d.lat, p.lng + d.lng, p.lat + d.lat].map((n) => n.toFixed(4)).join(",");
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${p.lat},${p.lng}`;
+  return (
+    <div>
+      <div className="overflow-hidden rounded-lg border">
+        <iframe title={`Map of ${p.city}`} src={src} loading="lazy" className="h-72 w-full grayscale-[35%]" />
+      </div>
+      <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <MapPin className="size-3.5" /> {placeName(p)}: approximate location (sample)
+        </span>
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=14/${p.lat}/${p.lng}`}
+          target="_blank"
+          rel="noreferrer"
+          className="hover:text-brand-navy hover:underline"
+        >
+          Open larger map ↗
+        </a>
+      </p>
+    </div>
+  );
+}
+
+/** Which parts of the investor's mandate this deal meets. */
+function MandateFit({ p, m }: { p: Property; m: Mandate }) {
+  const fit = mandateFit(p, m);
+  const sym = m.currency === "EUR" ? "€" : m.currency === "GBP" ? "£" : "$";
+  const rows = [
+    { label: m.regions.map(regionLabel).join(" or "), ok: fit.region, show: true },
+    { label: m.assetClasses.map((a) => assetClassLabel(a, true)).join(" or "), ok: fit.assetClass, show: true },
+    {
+      label: `Deal size ${sym}${m.dealSizeMin ?? 0}–${m.dealSizeMax ?? "∞"}m`,
+      ok: fit.size,
+      show: m.dealSizeMin != null || m.dealSizeMax != null,
+    },
+    { label: `Yield ≥ ${m.minYield}%`, ok: fit.yield, show: m.minYield != null },
+    { label: "Freehold only", ok: fit.tenure, show: !!m.freeholdOnly },
+  ].filter((r) => r.show);
+  const met = rows.filter((r) => r.ok).length;
+  return (
+    <div className="rounded-lg border p-5">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-sans text-sm font-semibold text-brand-navy">Your mandate</h2>
+        <span className={cn("text-xs font-medium", met === rows.length ? "text-brand-red" : "text-muted-foreground")}>
+          {met === rows.length ? "Full match" : `${met} of ${rows.length} criteria`}
+        </span>
+      </div>
+      <ul className="mt-3 space-y-2 text-sm">
+        {rows.map((r) => (
+          <li key={r.label} className={cn("flex items-center gap-2", !r.ok && "text-muted-foreground")}>
+            {r.ok ? <Check className="size-4 text-brand-red" /> : <Minus className="size-4 text-muted-foreground/60" />}
+            {r.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AdvisorCard({ advisor, children }: { advisor: User | null; children: React.ReactNode }) {
+  const initials = advisor?.name.split(" ").map((n) => n[0]).join("") ?? "KF";
+  return (
+    <div className="rounded-lg bg-brand-navy p-5 text-white">
+      <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/55">
+        Your Knight Frank advisor
+      </p>
+      <div className="mt-3 flex items-center gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold">
+          {initials}
+        </span>
+        <div className="min-w-0">
+          <p className="font-medium">{advisor?.name ?? "Capital Markets team"}</p>
+          {advisor?.title && <p className="text-xs text-white/65">{advisor.title}</p>}
+        </div>
+      </div>
+      {advisor?.phone && (
+        <p className="mt-3 flex items-center gap-2 text-sm text-white/80">
+          <Phone className="size-3.5" /> {advisor.phone}
+        </p>
+      )}
+      <div className="mt-4">{children}</div>
+    </div>
+  );
+}
+
+function DocumentsCard({ id }: { id: string }) {
+  return (
+    <div className="rounded-lg border p-5">
+      <h2 className="font-sans text-sm font-semibold text-brand-navy">Documents</h2>
+      <a
+        href={`/property/${id}/im`}
+        download
+        className="group mt-3 flex items-center gap-3 rounded-md border p-3 transition-colors hover:border-brand-navy/30 hover:bg-brand-stone/50"
+      >
+        <FileText className="size-5 text-brand-red" />
+        <span className="flex-1">
+          <span className="block text-sm font-medium">Information Memorandum</span>
+          <span className="block text-xs text-muted-foreground">PDF · sample</span>
+        </span>
+        <Download className="size-4 text-muted-foreground group-hover:text-brand-navy" />
+      </a>
+    </div>
+  );
+}
+
+// ─── Locked (confidential, no NDA yet) ──────────────────────────────────────
+
+function LockedDetail({
+  p,
+  user,
+  advisor,
+  enquire,
+}: {
+  p: Property;
+  user: User;
+  advisor: User | null;
+  enquire: Enquire;
+}) {
+  // Only what the locked card shows: region, asset class, a wide price band.
+  const guide = priceBand(p.price, p.currency).label;
+  const sign = signNda.bind(null, p.id);
+  return (
+    <>
+      <header className="mt-5">
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          {regionLabel(p.region)} · {assetClassLabel(p.assetClass, true)}
+        </p>
+        <h1 className="mt-2 text-3xl text-brand-navy md:text-[2.6rem] md:leading-tight">
+          Off-market opportunity
+        </h1>
+        <div className="mt-3 flex gap-2 text-xs">
+          <Tag dark>
+            <Lock className="size-3" /> Confidential
+          </Tag>
+        </div>
+      </header>
+
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div>
+          <div className="relative flex h-72 items-center justify-center overflow-hidden rounded-lg bg-brand-navy sm:h-96">
+            <Image
+              src={ASSET_CLASS_IMAGE[p.assetClass]}
+              alt=""
+              fill
+              priority
+              sizes="66vw"
+              className="scale-110 object-cover opacity-35 blur-lg"
+            />
+            <div className="relative flex flex-col items-center gap-3 text-center text-white">
+              <span className="flex size-14 items-center justify-center rounded-full border border-white/40 bg-white/10 backdrop-blur">
+                <Lock className="size-6" />
+              </span>
+              <p className="max-w-xs text-sm text-white/80">
+                Details are shared only with investors who have signed the NDA.
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-6 grid grid-cols-3 divide-x rounded-lg border">
+            <LockedFigure label="Price guide" value={guide} />
+            <LockedFigure label="Region" value={regionLabel(p.region)} />
+            <LockedFigure label="Asset class" value={assetClassLabel(p.assetClass, true)} />
+          </dl>
+
+          <h2 className="mt-10 text-2xl text-brand-navy">What you receive after signing</h2>
+          <ul className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            {[
+              "Name, address and location map",
+              "Asking price, net income and yield",
+              "Tenancy, lease terms and occupancy",
+              "Information Memorandum (PDF)",
+            ].map((x) => (
+              <li key={x} className="flex gap-3 rounded-md bg-brand-stone/70 p-4">
+                <Check className="mt-0.5 size-4 shrink-0 text-brand-red" /> {x}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {user.role === "investor" && (
+          <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-lg border p-6">
+              <h2 className="font-sans text-base font-semibold text-brand-navy">Sign the NDA to unlock</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                This asset is being sold off-market. The vendor asks every investor to
+                sign a non-disclosure agreement before seeing the details.
+              </p>
+              <div className="mt-5">
+                <NdaDialog action={sign} investorName={user.name} organisation={user.organisation} />
+              </div>
+            </div>
+            <AdvisorCard advisor={advisor}>
+              <EnquiryDialog
+                action={enquire}
+                propertyName="this off-market opportunity"
+                advisorName={advisor?.name}
+                variant="outline"
+              />
+            </AdvisorCard>
+          </aside>
+        )}
+      </div>
+    </>
+  );
+}
+
+function LockedFigure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="p-4 sm:p-5">
+      <dt className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-heading text-lg text-brand-navy sm:text-xl">
+        <MoneyText value={value} />
+      </dd>
+    </div>
+  );
+}
+
+// ─── Small pieces ────────────────────────────────────────────────────────────
+
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-4 text-2xl text-brand-navy">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Tag({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium",
+        dark ? "bg-brand-navy text-white" : "bg-brand-stone text-brand-navy",
+      )}
+    >
+      {children}
+    </span>
   );
 }

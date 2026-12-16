@@ -5,7 +5,9 @@ import { AppHeader } from "@/components/app-header";
 import { ExploreRegions } from "@/components/landing/explore-regions";
 import { ListingCard } from "@/components/property-card";
 import { requireUser } from "@/lib/auth";
+import { listingId } from "@/lib/filters";
 import { toListings } from "@/lib/listings";
+import { getNdas } from "@/lib/nda";
 import { countByRegion, getProperties } from "@/lib/properties";
 import { recommend } from "@/lib/recommend";
 import { ASSET_CLASS_IMAGE, ASSET_CLASSES, assetClassLabel, regionLabel } from "@/lib/taxonomy";
@@ -18,7 +20,7 @@ export default async function InvestorHome() {
   const properties = getProperties();
   const counts = countByRegion();
   // Confidential deals are reduced to locked teasers on the server.
-  const recommended = m ? toListings(recommend(properties, m, 4), user) : [];
+  const recommended = m ? toListings(recommend(properties, m, 4), user, await getNdas(user)) : [];
 
   return (
     <>
@@ -59,7 +61,7 @@ export default async function InvestorHome() {
             </div>
             <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
               {recommended.map((l, i) => (
-                <ListingCard key={l.locked ? l.teaser.id : l.property.id} listing={l} priority={i < 2} />
+                <ListingCard key={listingId(l)} listing={l} priority={i < 2} />
               ))}
             </div>
           </section>
