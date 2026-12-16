@@ -1,0 +1,78 @@
+[
+  {
+    "id": "u1",
+    "email": "user1@demo.com",
+    "passwordHash": "17e616d8414d9eebf560cf0870c33363:f5adb6e5d171f6382b7feadf3f4baaba9a9321275069ca305c5c585b465cf85a",
+    "role": "investor",
+    "name": "Sarah Al Mansoori",
+    "title": "Chief Investment Officer",
+    "organisation": "Al Mansoori Family Office",
+    "advisorId": "a1",
+    "mandate": {
+      "regions": ["europe"],
+      "assetClasses": ["industrial"],
+      "dealSizeMin": 50,
+      "dealSizeMax": 200,
+      "currency": "EUR",
+      "minYield": 6,
+      "strategy": "Core-plus income"
+    }
+  },
+  {
+    "id": "u2",
+    "email": "user2@demo.com",
+    "passwordHash": "0c599683532a0ca0c9d130175e1c6253:d7af42e04021c26a4dfb76de6630952fc74faad5ec80a48dc6993b762393291b",
+    "role": "investor",
+    "name": "James Whitfield",
+    "title": "Head of Real Assets",
+    "organisation": "Harbourline Pension Fund",
+    "advisorId": "a1",
+    "mandate": {
+      "regions": ["uk"],
+      "assetClasses": ["offices"],
+      "dealSizeMin": 20,
+      "dealSizeMax": 150,
+      "currency": "GBP",
+      "freeholdOnly": true,
+      "strategy": "Long-term secure income"
+    }
+  },
+  {
+    "id": "u3",
+    "email": "user3@demo.com",
+    "passwordHash": "fd260f59ac833cfcfa0e4f2148e9dc1b:893b9679c01f06c0bdcbda632085e883d1e07b57f2265458e0d961b7a8bcd24f",
+    "role": "investor",
+    "name": "Wei Chen",
+    "title": "Managing Director",
+    "organisation": "Meridian Peak Capital",
+    "advisorId": "a1",
+    "mandate": {
+      "regions": ["asia", "australia"],
+      "assetClasses": ["hotels"],
+      "dealSizeMin": 30,
+      "dealSizeMax": 250,
+      "currency": "USD",
+      "minYield": 7,
+      "strategy": "Value-add, higher yield"
+    }
+  },
+  {
+    "id": "a1",
+    "email": "advisor@demo.com",
+    "passwordHash": "9e82efa5efb8f11382394a6cc264c31f:2629edbf45b8aaf4f24194e17297caa597fe028e6eba2445d0f4103d0d095d8a",
+    "role": "advisor",
+    "name": "Olivia Bennett",
+    "title": "Partner, International Capital Markets",
+    "organisation": "Knight Frank",
+    "phone": "+44 20 0000 0000"
+  },
+  {
+    "id": "ad1",
+    "email": "admin@demo.com",
+    "passwordHash": "fedbebf033cca8465d3f8b3b37afdde1:b3913ce177f2ba373bb29196a30e0d1878697a3cd31f24063ccab8895d3bba4a",
+    "role": "admin",
+    "name": "Daniel Price",
+    "title": "Platform Administrator",
+    "organisation": "Knight Frank"
+  }
+]

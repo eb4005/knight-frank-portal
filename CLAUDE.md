@@ -155,6 +155,8 @@ Example queries that must work:
 Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, intuitive, international, premium, branded.** It should feel like a premium institutional investment platform, closer to Bloomberg / private banking than a property portal.
 
 - Follow **Knight Frank brand identity** (colours, typography, logo) from the examples Knight Frank provides. Until they arrive, use a neutral navy/white palette with one restrained accent and swap later via design tokens. If the brand font is unavailable, use the closest free equivalent and note it.
+- **Edwin's rule: keep it simple.** Professional, user-friendly and polished, but **minimal animation and 3D**: only gentle fades and hover states (under 0.3s, never blocking). Build the landing with region cards first; the globe is optional and decided only after the core works.
+- **Login:** one shared login page for all roles. The role is stored on the user record (never inferred from the email). A signed session cookie carries the user id and role; server-side checks protect every route; after login, users are redirected by role (investor → landing, advisor/admin → staff dashboard). Add one-click demo account buttons and a "Knight Frank staff sign in (SSO)" link showing the production journey.
 - Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
 - **3D only on the landing page:** an understated globe (dark navy, fine country outlines, slow rotation that stops on hover, gold/white region markers with counts; click → camera glides → route to portal). No satellite imagery.
   - **UK** must be a separate marker from **Europe** (avoid overlap/click conflicts).
