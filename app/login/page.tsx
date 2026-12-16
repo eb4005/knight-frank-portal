@@ -19,17 +19,17 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-svh flex-1 flex-col overflow-hidden bg-ink text-white">
-      {/* Background photo: EQ, Bristol, a real listing from the Knight Frank tracker */}
+      {/* Background photo: City of London skyline (CC0, Wikimedia Commons), 2400px so it stays sharp full-screen */}
       <div aria-hidden className="kf-slow-zoom absolute inset-0">
-        <Image src="/images/kf/p06-1.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+        <Image src="/images/login/city-of-london.jpg" alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
       </div>
       <div
         aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,22,20,0.94)_0%,rgba(20,22,20,0.78)_45%,rgba(20,22,20,0.45)_100%)]"
+        className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,22,20,0.88)_0%,rgba(20,22,20,0.6)_42%,rgba(20,22,20,0.25)_100%)]"
       />
 
       <div className="relative flex items-center justify-between px-6 pt-6 md:px-14 md:pt-8">
-        <ProductMark tone="white" />
+        <ProductMark onDark />
         <span className="hidden text-[13px] text-white/75 sm:inline">Need help? Contact your advisor</span>
       </div>
 
@@ -68,7 +68,7 @@ export default function LoginPage() {
 
       <div className="relative flex flex-col gap-1 px-6 pb-5 text-[11px] text-white/60 md:flex-row md:justify-between md:px-14">
         <span>Prototype built for Knight Frank technical assessment · Sample data</span>
-        <span>Image: EQ, Bristol · Knight Frank Private Office tracker, Oct 2024</span>
+        <span>Image: City of London skyline · FHL2, Wikimedia Commons (CC0)</span>
       </div>
     </main>
   );

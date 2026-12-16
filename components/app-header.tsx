@@ -57,14 +57,14 @@ export async function AppHeader({ user }: { user: User }) {
   );
 }
 
-/** Logo + product name: "Knight Frank | Capital Access". */
-export function ProductMark({ href, tone = "crimson" }: { href?: string; tone?: "crimson" | "white" }) {
+/** Logo + "Capital Access". The logo is always Knight Frank crimson; `onDark` lightens the text beside it. */
+export function ProductMark({ href, onDark = false }: { href?: string; onDark?: boolean }) {
   const content = (
     <span className="flex items-center gap-3">
-      <Logo tone={tone} className="h-8" />
+      <Logo className="h-8" />
       <span
         className={`hidden border-l pl-3 font-heading text-[15px] sm:inline ${
-          tone === "white" ? "border-white/40 text-white/85" : "border-ink/25 text-ink/70"
+          onDark ? "border-white/40 text-white/90" : "border-ink/25 text-ink/70"
         }`}
       >
         Capital Access

@@ -16,6 +16,9 @@ export type RegionStat = {
 
 type Marker = RegionStat & { lat: number; lng: number };
 
+/** Regions whose label sits left of the dot (so neighbouring labels never overlap). */
+const LABEL_LEFT = new Set<RegionId>(["uk", "usa"]);
+
 /**
  * Understated 3D globe: dotted continents on charcoal, one crimson marker per
  * region. Rotates slowly (stops while the pointer is over it, and when motion
@@ -88,6 +91,11 @@ export function RegionGlobe({
         .htmlElementVisibilityModifier((node, visible) => {
           node.style.opacity = visible ? "1" : "0";
           node.style.pointerEvents = visible ? "auto" : "none";
+          // Near the right edge, put the label on the left so it isn't cut off.
+          const box = el.getBoundingClientRect();
+          const x = node.getBoundingClientRect().left - box.left;
+          const id = node.dataset.region as RegionId;
+          node.dataset.side = LABEL_LEFT.has(id) || x > box.width * 0.7 ? "left" : "right";
         })
         .pointOfView({ lat: 30, lng: 20, altitude: 2.1 });
 
@@ -123,8 +131,10 @@ export function RegionGlobe({
       node.type = "button";
       node.className = "kf-globe-marker";
       node.dataset.region = d.id;
+      // The UK sits just left of Europe, so its label goes on the left to avoid a clash.
+      node.dataset.side = LABEL_LEFT.has(d.id) ? "left" : "right";
       node.setAttribute("aria-label", `${d.label}: ${d.count} opportunities. Select region.`);
-      node.innerHTML = `<span class="kf-dot"></span><span class="kf-label">${d.label} · ${d.count}</span>`;
+      node.innerHTML = `<span class="kf-dot"></span><span class="kf-label">${d.label} <b>${d.count}</b></span>`;
       const showTip = () => {
         const box = el!.getBoundingClientRect();
         const r = node.getBoundingClientRect();
@@ -153,7 +163,7 @@ export function RegionGlobe({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Label the selected or hovered region (only one or two labels at a time).
+  // Every region is labelled; the selected or hovered one is emphasised.
   useEffect(() => {
     markerEls.current.forEach((node, id) => node.classList.toggle("is-active", id === selected || id === hovered));
   }, [selected, hovered, ready]);
