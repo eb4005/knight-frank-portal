@@ -1,0 +1,262 @@
+# CLAUDE.md: Knight Frank Global Investment Portal (Prototype)
+
+This file is the project brief for Claude Code. Read it fully before doing anything. It captures every decision already agreed. When something here conflicts with a new instruction from Edwin, follow Edwin and update this file.
+
+---
+
+## 1. What we are building
+
+A **working prototype of a global real estate investment portal** for **Knight Frank**, built as an AI Intern technical challenge.
+
+Knight Frank advises large investors who buy and sell **commercial property** (offices, logistics warehouses, data centres, malls, hotels, mixed use, care homes, schools). Today these opportunities are shared through advisors, email and PDF brochures. Knight Frank wants a **private, login-only website** where selected clients can browse every Knight Frank investment opportunity worldwide, search and filter them, ask an AI assistant about them, and request more information.
+
+**What the assessors judge:** how Edwin thinks, prioritises, designs and uses AI; product quality and polish; Knight Frank branding; and **how quickly** he gets from brief to a strong working prototype. Time taken is part of the assessment. Prioritise intelligently; do not over-engineer.
+
+**Deadline:** within 7 calendar days of receiving the brief. Target: present by day 5 or 6.
+
+---
+
+## 2. Who the users are
+
+**Primary users: professional investors, not home buyers.** Institutional investors (pension funds, insurers), sovereign wealth funds, private equity, REITs, family offices, developers, high-net-worth investors.
+
+They care about:
+- **Numbers first:** price, net income, yield. Data, not marketing copy.
+- **Speed:** find relevant deals fast.
+- **Confidentiality:** NDAs before full details and documents.
+- **Trust:** it must feel like a premium institutional investment platform, never a residential listings site.
+
+**Secondary users: Knight Frank staff.** Advisors (see client activity and enquiries, approve NDAs) and admins (add and manage properties).
+
+---
+
+## 3. Demo users and roles
+
+
+Demo credentials are acceptable; production auth is NOT required. Show the demo logins on the login page so assessors can try them. All names and companies are **fictional**.
+
+| User | Role | Mandate (preferences) |
+|---|---|---|
+Credential pattern (decided by Edwin): `userN@demo.com` for investors, `advisor@demo.com` and `admin@demo.com` for staff. Password `demo123` for all.
+
+| Login | Persona (fictional) | Role | Mandate (preferences) |
+|---|---|---|---|
+| `user1@demo.com` | Sarah Al Mansoori, Gulf family office | investor | Europe; Industrial & Logistics; €50–200m; yield ≥ 6% |
+| `user2@demo.com` | James Whitfield, UK pension fund | investor | UK; Offices; freehold only; long-term income |
+| `user3@demo.com` | Wei Chen, Asian private equity | investor | Asia and Australia; Hotels; higher yield |
+| `advisor@demo.com` | Knight Frank relationship manager | advisor | Assigned to user1–3 |
+| `admin@demo.com` | Knight Frank platform admin | admin | n/a |
+
+### Role permissions
+| Feature | Investor | Advisor | Admin |
+|---|:---:|:---:|:---:|
+| Browse, search, filter, AI assistant | yes | yes | yes |
+| Public property summaries | yes | yes | yes |
+| Confidential details + IM | only after NDA | yes | yes |
+| Shortlist, compare, recommendations | yes | no | no |
+| Client activity + enquiries (own clients) | no | yes | yes (all) |
+| Approve NDA requests | no | yes | yes |
+| Add / edit / archive properties, upload IM | no | no | yes |
+
+Advisor and Admin share one staff area; the admin sees an extra "Manage properties" section. In production these would also have SSO/MFA and audit logging. Say so in the technical note.
+
+### Confidential listings
+- Some properties are flagged `confidential`. Investors without an NDA see a **locked card**: region, asset class, price range only, with a padlock.
+- "Request access / Sign NDA" opens a simple NDA acceptance screen. In the demo it is auto-approved (staff can also approve). After that, the full details and the IM unlock.
+- The AI assistant must **never reveal confidential details** to an investor without an NDA.
+
+---
+
+## 4. Features, in priority order
+
+### Must have (the brief's core)
+1. **Login page:** Knight Frank branding, email + password, login button, institutional design.
+2. **First-login mandate onboarding:** three quick questions (regions, asset classes, deal size + target yield), saved to the user's profile and used for recommendations. Skippable.
+3. **Global landing page:** choose one of 8 regions: **Asia, Australia, Europe, UK, USA, Africa, Middle East, Rest of the World**. Uses a **3D globe** plus **region cards** with opportunity counts (see section 7). Plus a "Recommended for you" row.
+4. **Asset classes:** All Assets; Industrial, Logistics & Data Centres; Retail (Units, Malls & Retail Parks); Offices; Hotels; Mixed Use; Other / Miscellaneous (care homes, education, specialist).
+5. **Property listing portal:** visual, concise cards (thumbnail, name, city/country, asset class, GLA/NLA, net income, **yield**, **asking price**, tenure, short description). Easy to scan, not text-heavy.
+6. **Frictionless navigation (KEY requirement):** from inside the portal the investor can switch region, country, asset class and filters without returning to the homepage. Example: Middle East logistics → Europe hotels in one step. Use a sticky filter bar and URL query params as the single source of truth for filter state.
+7. **Search + filters:** region, country, city, asset class, min/max price, min/max yield, tenure (freehold/leasehold), min income, size. Active filters shown as removable chips. Results update instantly.
+8. **AI conversational assistant** (see section 6).
+9. **Property detail page:** images, name + location, asset class, investment summary, size, net income, asking price, yield, tenure, key investment highlights, location map. Buttons: Save, Download IM, Request NDA, Speak to Knight Frank.
+10. **Responsive:** desktop first; usable on tablet and mobile.
+
+### Should have
+11. Compare properties side by side (price, yield, income, size, geography, asset class, tenure).
+12. Shortlist / favourites.
+13. Recently viewed.
+14. Map view (toggle list / card / map).
+15. Recommended for you (from mandate, saved, viewed).
+16. Working user journeys for **Download IM** (sample PDF), **Request NDA**, **Speak to Knight Frank** (enquiry form → confirmation naming the advisor).
+
+### Nice to have
+17. Staff view: client activity feed ("Sarah viewed X 3 times, signed NDA, downloaded IM, sent enquiry") and enquiries list.
+18. Admin "Add property": form + **upload an IM/brochure PDF and let AI pre-fill the fields** (name, size, income, yield, highlights) for staff to review, mark confidential, then publish.
+19. Investor profile page: mandate, shortlist, NDAs, activity (preview of the long-term vision).
+
+---
+
+## 5. Investor journey (this is also the demo script)
+
+1. Sarah logs in → recognised as investor.
+2. First visit: mandate onboarding (Europe, Logistics, €50–200m, 6%+).
+3. Landing: slowly rotating globe with 8 region markers + counts; region cards; "Recommended for you".
+4. Clicks Europe → camera glides → portal opens filtered to Europe.
+5. Picks Industrial, Logistics & Data Centres.
+6. Browses cards; some are locked (confidential).
+7. Filters: yield ≥ 6%, freehold → results update instantly.
+8. Asks AI: "Show me the three highest-yielding ones under €150m" → filters update, grid shows 3, AI summarises. "Compare them" → compare view opens.
+9. Opens a property detail page.
+10. Unlocks a confidential deal via NDA → downloads IM.
+11. Shortlists two; sends an enquiry → confirmation names her advisor.
+12. Switches to Middle East → Hotels from the same portal, with no restart.
+13. Returns another day: Recently viewed, Shortlist, new recommendations.
+14. Staff login: sees Sarah's activity and enquiry; adds a property (AI pre-fill from PDF).
+
+Personalisation point: everyone sees the **same facts** from the same dataset; personalisation changes recommendations, default view, the AI's "fits your mandate" notes, and access to confidential deals.
+
+---
+
+## 6. AI assistant design (most important differentiator)
+
+The assistant is an **analyst, not a chatbot that invents answers**.
+
+1. User types a natural-language request.
+2. Server route calls the LLM with **function calling / structured output** to turn it into a filter object, e.g.
+   `{ region: "Europe", assetClass: "industrial", priceMin: 50000000, priceMax: 150000000, currency: "EUR", yieldMin: 6, tenure: "freehold", sort: "yield_desc", limit: 3 }`
+3. App code applies the filters to the dataset and **updates the main portal UI** (filters, chips and grid stay in sync).
+4. LLM writes a short summary **using only the returned rows** (pass them in). Never invent properties or numbers.
+
+Tools/functions to expose:
+- `search_properties(filters)`: updates the portal.
+- `compare_properties(ids | criteria)`: opens the compare view.
+- `get_property(id)`: details for follow-up questions.
+- Supports follow-ups that refine the previous filters ("now only freehold", "why is this yield higher?").
+- Adds mandate context: "2 of these fit your mandate".
+
+Rules:
+- Respect roles and NDAs; never leak confidential details.
+- Handle currencies: store prices with currency + a normalised base value (USD) for filtering; display in original currency (optionally with conversion). Use fixed demo FX rates, documented.
+- **Fallback:** if the AI API fails or no key is set, a deterministic keyword/regex parser handles common queries (region, asset class, yield above X, price below Y, freehold). The live demo must never depend on a single API call.
+- Model API key lives only in a server env var, never in client code.
+
+Example queries that must work:
+- "Show me all logistics assets in Europe yielding above 6.5%."
+- "What hotels are available in the Middle East below AED 500 million?"
+- "Compare the three highest-yielding office assets in the UK."
+- "Show me income-producing logistics investments in Europe between €50m and €150m, above 6%, excluding leasehold."
+
+---
+
+## 7. Design direction
+
+Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, intuitive, international, premium, branded.** It should feel like a premium institutional investment platform, closer to Bloomberg / private banking than a property portal.
+
+- Follow **Knight Frank brand identity** (colours, typography, logo) from the examples Knight Frank provides. Until they arrive, use a neutral navy/white palette with one restrained accent and swap later via design tokens. If the brand font is unavailable, use the closest free equivalent and note it.
+- Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
+- **3D only on the landing page:** an understated globe (dark navy, fine country outlines, slow rotation that stops on hover, gold/white region markers with counts; click → camera glides → route to portal). No satellite imagery.
+  - **UK** must be a separate marker from **Europe** (avoid overlap/click conflicts).
+  - **Rest of the World** is a button, not a pin.
+  - Region **cards** beside or below the globe are the fast, accessible alternative (keyboard, mobile).
+- Inside the portal: **no globe**. Use a compact region switcher in the filter bar.
+- Subtle motion elsewhere (Framer Motion): fades, layout transitions. Respect `prefers-reduced-motion`.
+- Label any fictional data or stock images as **"Sample data"**.
+
+---
+
+## 8. Tech stack
+
+| Part | Choice |
+|---|---|
+| Framework | **Next.js (App Router) + TypeScript** |
+| Styling | **Tailwind CSS + shadcn/ui**, Lucide icons |
+| Animation | **Framer Motion** |
+| Globe | **globe.gl** (three.js), client-only dynamic import |
+| Map view | Leaflet + OpenStreetMap (or Mapbox if a token is provided) |
+| Data | Knight Frank sample dataset → cleaned to `data/properties.json` (or SQLite) |
+| AI | Anthropic Claude or OpenAI via a Next.js API route, function calling |
+| Auth | NextAuth credentials provider (or signed cookie) + middleware route protection; demo users in `data/users.json` |
+| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist, recently viewed, NDA status in the demo |
+| Hosting | **Vercel**, code on **GitHub** |
+
+Suggested structure:
+```
+app/
+  (auth)/login/page.tsx
+  onboarding/page.tsx
+  page.tsx                 # global landing (globe + region cards)
+  portal/page.tsx          # listings + filter bar + AI panel
+  property/[id]/page.tsx   # detail page
+  compare/page.tsx
+  shortlist/page.tsx
+  staff/page.tsx           # activity + enquiries
+  staff/properties/new/page.tsx
+  api/assistant/route.ts   # LLM → filters
+  api/admin/extract/route.ts # PDF → listing fields
+components/  (FilterBar, PropertyCard, LockedCard, AssistantPanel, Globe, CompareTable, ...)
+lib/         (filters.ts, currency.ts, search.ts, auth.ts, fallbackParser.ts)
+data/        (properties.json, users.json, fx.json)
+middleware.ts
+```
+
+---
+
+## 9. Data
+
+Knight Frank will provide a sample dataset (format TBC). Its job: populate cards, filters and detail pages; be the only source the AI searches; make the demo realistic.
+
+Target schema (adapt to their columns, keep the original values):
+```
+id, name, city, country, region, assetClass, subType,
+size, sizeUnit, netIncome, yield, price, currency, priceUsd,
+tenure, description, highlights[], images[], lat, lng,
+confidential (bool), status (active|archived), isSample (bool)
+```
+- Map countries to the 8 regions (UK separate from Europe).
+- Compute `yield = netIncome / price × 100` only where missing, and flag computed values.
+- Clean messy data (currencies, missing values, inconsistent names) and record the decisions for the technical note.
+- Fictional additions must be marked `isSample: true` and shown as "Sample data".
+
+---
+
+## 10. Build phases
+
+1. **Setup:** Next.js repo, Tailwind/shadcn, deploy a blank app to Vercel on day 1.
+2. **Data:** import + clean the dataset; FX + region mapping.
+3. **Core flow:** login → onboarding → landing (cards first, globe after) → portal with filters → detail page. Deploy.
+4. **AI assistant** + fallback parser + compare.
+5. **Extras:** shortlist, recently viewed, map, recommendations, NDA/IM/enquiry journeys, locked confidential cards.
+6. **Staff view + admin add-property with AI PDF pre-fill** (if time allows).
+7. **Polish:** globe, motion, responsive, empty/loading/error states, accessibility.
+8. **Deliverables:** README, one-page technical note, demo rehearsal.
+
+Always keep a deployed, working version. Never leave the app broken between phases.
+
+---
+
+## 11. Deliverables
+
+1. Live Vercel link.
+2. GitHub repo with a clear README (setup, demo logins, env vars).
+3. **One-page technical note:** stack, AI tools used, architecture, key decisions, features completed, features not completed, what to build next.
+4. 10–15 minute demo following Sarah's journey, then the staff view.
+5. Approximate total hours spent.
+
+---
+
+## 12. Working rules for Claude Code
+
+- Edwin must be able to **explain every part** in the Q&A. After each phase, give a short plain-English explanation of what was built and how it works.
+- Ask before major changes to scope, stack or data model.
+- Prefer simple, readable code over clever code.
+- Never put API keys in client code or commit them; use `.env.local` and Vercel env vars, and provide `.env.example`.
+- Never invent property facts; all figures come from the dataset.
+- **Commits and PRs: no Claude/AI attribution lines** (no `Co-Authored-By: Claude`, no "Generated with Claude Code"). Edwin's rule.
+- Keep a running `NOTES.md`: decisions made, AI tools used for what, and hours per session (for the technical note).
+
+## 13. Open items
+- [ ] Knight Frank sample dataset (format?)
+- [ ] Knight Frank brand examples (colours, fonts, logo)
+- [ ] Property images (theirs or licensed stock, labelled as samples)
+- [ ] Display currency preference
+- [ ] AI provider and API key

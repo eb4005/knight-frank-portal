@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# next.js / build
+.next/
+out/
+build/
+
+# env files (secrets never committed)
+.env
+.env*.local
+
+# vercel
+.vercel
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
+next-env.d.ts
