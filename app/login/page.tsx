@@ -21,7 +21,7 @@ export default function LoginPage() {
     <main className="relative flex min-h-svh flex-1 flex-col overflow-hidden bg-ink text-white">
       {/* Background photo: City of London skyline (CC0, Wikimedia Commons), 2400px so it stays sharp full-screen */}
       <div aria-hidden className="kf-slow-zoom absolute inset-0">
-        <Image src="/images/login/city-of-london.jpg" alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
+        <Image src="/images/backgrounds/city-of-london.jpg" alt="" fill priority sizes="(max-width: 1024px) 1920px, 100vw" className="object-cover object-[70%_center]" />
       </div>
       <div
         aria-hidden

@@ -296,11 +296,19 @@
     "url": "https://www.rawpixel.com/image/5924914/photo-image-public-domain-table-room"
   },
   {
-    "file": "/images/login/city-of-london.jpg",
+    "file": "/images/backgrounds/city-of-london.jpg",
     "title": "City of London skyline from Dawson Heights, Dulwich (2)",
     "creator": "FHL2",
     "source": "wikimedia",
     "license": "CC0",
     "url": "https://commons.wikimedia.org/w/index.php?curid=179321552"
+  },
+  {
+    "file": "/images/backgrounds/tower-bridge-night.jpg",
+    "title": "Tower Bridge by night from London Bridge 2013",
+    "creator": "Bert Seghers",
+    "source": "wikimedia",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/w/index.php?curid=33268097"
   }
 ]

@@ -78,10 +78,18 @@ export default async function Overview() {
       <main className="flex-1">
         {/* ── Hero: greeting, mandate, summary · globe and regions ── */}
         <section className="relative overflow-hidden bg-ink text-white">
-          <Image src="/images/kf/p22-1.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+          {/* Tower Bridge at night (CC0, Wikimedia Commons), 2400px so it stays sharp full-width */}
+          <Image
+            src="/images/backgrounds/tower-bridge-night.jpg"
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 1024px) 1920px, 100vw"
+            className="object-cover object-[60%_center]"
+          />
           <div
             aria-hidden
-            className="absolute inset-0 bg-[linear-gradient(90deg,rgba(24,26,24,0.96)_0%,rgba(24,26,24,0.9)_50%,rgba(24,26,24,0.8)_100%)]"
+            className="absolute inset-0 bg-[linear-gradient(90deg,rgba(24,26,24,0.94)_0%,rgba(24,26,24,0.78)_40%,rgba(24,26,24,0.66)_62%,rgba(24,26,24,0.88)_82%,rgba(24,26,24,0.92)_100%)] max-lg:bg-[rgba(24,26,24,0.84)]"
           />
           <div className="relative mx-auto grid max-w-[1440px] gap-10 px-5 py-12 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-14 xl:px-12">
             <div>
@@ -109,6 +117,9 @@ export default async function Overview() {
             </div>
             <ExploreRegions stats={stats} initial={m?.regions[0] ?? null} />
           </div>
+          <p className="relative mx-auto max-w-[1440px] px-5 pb-3 text-right text-[10px] text-white/45 md:px-8 xl:px-12">
+            Image: Tower Bridge at night · Bert Seghers, Wikimedia Commons (CC0)
+          </p>
         </section>
 
         {/* ── Recommended ── */}
