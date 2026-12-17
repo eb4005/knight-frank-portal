@@ -16,10 +16,13 @@ import { ASSET_CLASSES, REGIONS, assetClassLabel, regionLabel } from "@/lib/taxo
 import { mandateFit } from "@/lib/recommend";
 import type { Mandate, Property, User } from "@/lib/types";
 import { findUserById } from "@/lib/users";
+import { getEnquiries } from "@/lib/activity";
+import { getStaffReview } from "@/lib/staff-review";
+import { timeAgo } from "@/lib/format";
 import { parseMessage } from "./fallback";
 import { toAction, toFilters, type Intent } from "./intent";
 import { aiConfigured, chat, type LlmMessage } from "./llm";
-import type { AssistantRequest, AssistantResponse } from "./types";
+import type { AssistantRequest, AssistantResponse, RequestProposal } from "./types";
 
 // How a question is answered:
 //  1. Understand it: the AI (or the built-in parser) turns the message into filters.
@@ -73,7 +76,7 @@ async function answer(
   // investor's own deals, not a new search.
   const quick = smallTalk(req, user);
   if (quick) return quick;
-  if (wantsContact(req)) return contactReply(req, user);
+  if (wantsContact(req)) return contactReply(req, user, listings);
   const scope = personalScope(req);
   if (scope) return answerAbout(scope, req, user, listings);
 
@@ -89,7 +92,7 @@ async function answer(
   }
   const cities = [...new Set(listings.flatMap((l) => (l.locked ? [] : [l.property.city])))];
   intent ??= parseMessage(req.message, prev, d, cities);
-  if (intent.action === "contact") return contactReply(req, user);
+  if (intent.action === "contact") return contactReply(req, user, listings);
   if (intent.action === "other") return outOfScope(user, source);
 
   // 2. Search (same code as the portal)
@@ -151,13 +154,14 @@ const TIME_WORDS =
 const GREETING = /^(hi|hello|hey|good (morning|afternoon|evening)|hiya)\b[\s!.,]*$/;
 const THANKS = /^(thanks?|thank you|cheers|great|perfect|ok(ay)?|nothing)\b[\w\s!.,]{0,20}$/;
 const HOW_TO = '"Speak to Knight Frank"';
+const PROPOSE = "check the details below and press Send";
 
 function wantsContact(req: AssistantRequest) {
   const t = req.message.toLowerCase();
   if (CONTACT_WORDS.test(t)) return true;
   // "Today at 14:50 works for me" right after a reply about calls.
   const last = [...req.history].reverse().find((h) => h.role === "assistant");
-  return !!last?.text.includes(HOW_TO) && TIME_WORDS.test(t);
+  return !!last && (last.text.includes(PROPOSE) || last.text.includes(HOW_TO)) && TIME_WORDS.test(t);
 }
 
 function advisorOf(user: User) {
@@ -165,27 +169,81 @@ function advisorOf(user: User) {
   return a ? { name: a.name, first: a.name.split(" ")[0], text: `${a.name}, ${a.title}${a.phone ? ` (${a.phone})` : ""}` } : null;
 }
 
-function contactReply(req: AssistantRequest, user: User): AssistantResponse {
+/** "today at 14 50" → "today at 14:50"; "tomorrow 3pm" → "tomorrow at 3pm". "" if no time is given. */
+export function extractWhen(message: string) {
+  const t = message.toLowerCase();
+  const day = t.match(/\b(today|tomorrow|tonight|this (?:morning|afternoon|evening)|next week|(?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/)?.[1];
+  const m = t.match(/\b(\d{1,2})(?:[:.\s](\d{2}))?\s*(am|pm)\b|\b(\d{1,2})[:.\s](\d{2})\b/);
+  let time = "";
+  if (m) time = m[3] ? `${m[1]}${m[2] ? `:${m[2]}` : ""}${m[3]}` : `${m[4].padStart(2, "0")}:${m[5]}`;
+  if (time && Number(time.split(":")[0]) > 23) time = "";
+  return [day, time && `at ${time}`].filter(Boolean).join(" ");
+}
+
+/** The deal a request is about: the open property page, or a listing named in the message. */
+function dealFor(req: AssistantRequest, listings: Listing[]) {
+  if (req.viewing) {
+    const l = listings.find((x) => listingId(x) === req.viewing);
+    if (l) return { id: req.viewing, name: l.locked ? "Off-market opportunity" : l.property.name };
+  }
+  const t = req.message.toLowerCase();
+  for (const l of listings) {
+    if (l.locked) continue; // never match a confidential name
+    const name = l.property.name.toLowerCase();
+    const short = name.split(" ").slice(0, 2).join(" ");
+    if (t.includes(name) || (short.length > 6 && t.includes(short))) return { id: l.property.id, name: l.property.name };
+  }
+  return null;
+}
+
+async function contactReply(req: AssistantRequest, user: User, listings: Listing[]): Promise<AssistantResponse> {
   const a = advisorOf(user);
-  const base = { source: "fallback" as const, stay: true };
+  const base = { source: "app" as const, stay: true };
   if (!a) return { ...base, reply: "I can't book calls or meetings. Client contact details and enquiries are in the staff area." };
 
   const t = req.message.toLowerCase();
-  const topic = /\b(viewing|visit|tour)\b/.test(t) ? "Arrange a viewing" : "Call with the deal team";
-  const where = req.viewing ? `Use ${HOW_TO} on this page` : `Open the property and use ${HOW_TO}`;
-  const how = `${where}, tick "${topic}" and add your preferred time. ${a.first} gets it straight away and will confirm with you.`;
-  const href = req.viewing ? undefined : "/shortlist";
+  const deal = dealFor(req, listings);
+  const topic: RequestProposal["topic"] = /\b(viewing|visit|tour)\b/.test(t) && deal ? "viewing" : "call";
+  const proposal: RequestProposal = {
+    topic,
+    when: extractWhen(req.message),
+    propertyId: deal?.id,
+    propertyName: deal?.name,
+    advisorName: a.name,
+  };
+  const what = topic === "viewing" ? `a viewing of ${deal!.name}` : `a call${deal ? ` about ${deal.name}` : ""}`;
 
-  if (/\b(scheduled|booked|confirmed|arranged)\b/.test(t)) {
-    return { ...base, href, reply: `No, nothing has been booked: I can't book calls or see diaries, so a time mentioned in this chat doesn't reach anyone.\n\n${how}` };
+  // "Is my call scheduled?": say what has really been sent, and whether the advisor has picked it up.
+  if (/\b(scheduled|booked|confirmed|arranged|sent)\b/.test(t) && /\?|\b(is|has|have|did|was)\b/.test(t)) {
+    const review = await getStaffReview();
+    const sent = (await getEnquiries(user.id)).find((e) => !e.sample && e.via === "assistant");
+    if (sent) {
+      const status = review.handled[sent.ref]
+        ? `${a.first} has picked it up and will confirm the time with you directly.`
+        : `${a.first} hasn't picked it up yet and will confirm the time with you directly.`;
+      return {
+        ...base,
+        reply: `Your request${sent.when ? ` for ${sent.when}` : ""} (ref ${sent.ref}) reached ${a.first} ${timeAgo(sent.at)}. ${status} Nothing is booked until ${a.first} confirms.`,
+      };
+    }
+    return { ...base, reply: `No, nothing has been booked or requested yet. I can send ${a.first} a request for you: ${PROPOSE}.`, proposal };
+  }
+  // Just a time, in reply to the offer: confirm it briefly.
+  if (proposal.when && !CONTACT_WORDS.test(t)) {
+    return {
+      ...base,
+      reply: `Got it: ${proposal.when}. Please ${PROPOSE}; ${a.first} gets the request straight away and will confirm the time with you.`,
+      proposal,
+    };
   }
   if (/\bwho\b/.test(t) && /\badvis[oe]r\b/.test(t)) {
-    return { ...base, href, reply: `Your advisor is ${a.text}.\n\nTo arrange a call: ${how.charAt(0).toLowerCase()}${how.slice(1)}` };
+    return { ...base, reply: `Your advisor is ${a.text}. If you'd like a call, I can send ${a.first} a request: ${PROPOSE}.`, proposal };
   }
-  if (TIME_WORDS.test(t) && !CONTACT_WORDS.test(t)) {
-    return { ...base, href, reply: `I can't book that time myself, so please send it to ${a.first}: ${how.charAt(0).toLowerCase()}${how.slice(1)}` };
-  }
-  return { ...base, href, reply: `Your advisor is ${a.text}. I can't book calls or viewings myself.\n\n${how}` };
+  return {
+    ...base,
+    reply: `I can send ${a.text} a request for ${what}. I can't book it myself; ${a.first} confirms the time with you. Please ${PROPOSE}.`,
+    proposal,
+  };
 }
 
 /** Greetings, thanks, and anything that isn't about the listings. */
@@ -193,9 +251,9 @@ function smallTalk(req: AssistantRequest, user: User): AssistantResponse | null 
   const t = req.message.toLowerCase().trim();
   const first = user.name.split(" ")[0];
   if (GREETING.test(t)) {
-    return { reply: `Hello ${first}. I can find, compare and explain Knight Frank's listings. Try "logistics in Europe above 6%" or "compare my saved deals".`, source: "fallback", stay: true };
+    return { source: "app", reply: `Hello ${first}. I can find, compare and explain Knight Frank's listings. Try "logistics in Europe above 6%" or "compare my saved deals".`, stay: true };
   }
-  if (THANKS.test(t)) return { reply: "You're welcome. Ask me anything else about the listings.", source: "fallback", stay: true };
+  if (THANKS.test(t)) return { reply: "You're welcome. Ask me anything else about the listings.", source: "app", stay: true };
   return null;
 }
 
@@ -226,7 +284,7 @@ function personalScope(req: AssistantRequest): Scope | null {
 async function answerAbout(scope: Scope, req: AssistantRequest, user: User, listings: Listing[]): Promise<AssistantResponse> {
   const plain = (reply: string, extra: Partial<AssistantResponse> = {}): AssistantResponse => ({
     reply,
-    source: "fallback",
+    source: "app",
     stay: true,
     ...extra,
   });

@@ -80,8 +80,15 @@ export function ActivityFeed({
                   {item.client.name}
                 </Link>
               )}{" "}
-              {showClient ? text : text.charAt(0).toUpperCase() + text.slice(1)}{" "}
-              <PropertyLink p={properties.get(item.propertyId)} />
+              {item.propertyId ? (
+                <>
+                  {showClient ? text : text.charAt(0).toUpperCase() + text.slice(1)}{" "}
+                  <PropertyLink p={properties.get(item.propertyId)} />
+                </>
+              ) : (
+                // A general request (no single deal), e.g. a call requested through the assistant.
+                <>{showClient ? "sent a general enquiry" : "Sent a general enquiry"}</>
+              )}
               {item.count > 1 && ` ${item.count} times`}
               {item.sample && <SampleTag />}
             </p>
@@ -128,7 +135,11 @@ export function EnquiryList({
                     ·{" "}
                   </>
                 )}
-                <PropertyLink p={properties.get(e.propertyId)} />
+                {e.propertyId ? (
+                  <PropertyLink p={properties.get(e.propertyId)} />
+                ) : (
+                  <span className="font-medium text-ink">General enquiry</span>
+                )}
                 {e.sample && <SampleTag />}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -142,13 +153,21 @@ export function EnquiryList({
               </PendingButton>
             </form>
           </div>
-          {e.topics.length > 0 && (
+          {(e.topics.length > 0 || e.when || e.via) && (
             <ul className="mt-3 flex flex-wrap gap-1.5">
               {e.topics.map((t) => (
                 <li key={t} className="rounded-full bg-warm-2 px-2.5 py-1 text-xs text-ink">
                   {TOPIC_LABEL[t] ?? t}
                 </li>
               ))}
+              {e.when && (
+                <li className="rounded-full bg-ink px-2.5 py-1 text-xs text-white">Preferred time: {e.when}</li>
+              )}
+              {e.via && (
+                <li className="rounded-full border border-line px-2.5 py-1 text-xs text-muted-foreground">
+                  Sent from the AI assistant
+                </li>
+              )}
             </ul>
           )}
           {e.message && <p className="mt-3 text-sm leading-relaxed text-ink">&ldquo;{e.message}&rdquo;</p>}

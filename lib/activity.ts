@@ -21,10 +21,15 @@ export type ActivityEvent = {
 
 export type Enquiry = {
   ref: string;
+  /** "" = a general request (e.g. a call requested through the assistant, not about one deal). */
   propertyId: string;
   at: string;
   topics: string[];
   message: string;
+  /** Preferred time, as the investor wrote it ("today at 14:50"). */
+  when?: string;
+  /** Sent from the AI assistant (after the investor confirmed), not the property page form. */
+  via?: "assistant";
   sample?: boolean;
 };
 
@@ -43,7 +48,7 @@ const MESSAGE_CHARS = 280;
 
 // Short keys keep the cookie small.
 type StoredEvent = { t: ActivityType; p: string; a: string };
-type StoredEnquiry = { r: string; p: string; a: string; t: string[]; m: string };
+type StoredEnquiry = { r: string; p: string; a: string; t: string[]; m: string; w?: string; v?: "assistant" };
 
 const activityCookie = (userId: string) => `kf_act_${userId}`;
 const enquiryCookie = (userId: string) => `kf_enq_${userId}`;
@@ -119,7 +124,15 @@ export async function getActivity(userId: string): Promise<ActivityEvent[]> {
 /** An investor's enquiries, newest first (sample ones included). */
 export async function getEnquiries(userId: string): Promise<Enquiry[]> {
   const stored = (await readSigned<StoredEnquiry[]>(enquiryCookie(userId), userId)) ?? [];
-  const real = stored.map((s) => ({ ref: s.r, propertyId: s.p, at: s.a, topics: s.t, message: s.m }));
+  const real = stored.map((s) => ({
+    ref: s.r,
+    propertyId: s.p,
+    at: s.a,
+    topics: s.t,
+    message: s.m,
+    ...(s.w ? { when: s.w } : {}),
+    ...(s.v ? { via: s.v } : {}),
+  }));
   return [...real, ...sampleEnquiries(userId)].sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -165,6 +178,8 @@ export async function recordEnquiry(userId: string, e: Omit<Enquiry, "at" | "sam
     a: new Date().toISOString(),
     t: e.topics,
     m: e.message.slice(0, MESSAGE_CHARS),
+    ...(e.when ? { w: e.when.slice(0, 60) } : {}),
+    ...(e.via ? { v: e.via } : {}),
   };
   await writeSigned(enquiryCookie(userId), userId, [entry, ...stored].slice(0, MAX_ENQUIRIES), {
     days: DAYS,

@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Loader2, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Phone, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { readShortlist } from "@/components/property/use-shortlist";
-import type { AssistantResponse, ChatTurn } from "@/lib/assistant/types";
+import type { AssistantResponse, ChatTurn, RequestProposal } from "@/lib/assistant/types";
 import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,9 @@ type Msg = ChatTurn & {
   source?: AssistantResponse["source"];
   error?: boolean;
   stay?: boolean;
+  /** A call or viewing request offered by the assistant, and what the investor did with it. */
+  proposal?: RequestProposal;
+  requestState?: "sent" | "cancelled";
 };
 type State = { open: boolean; turns: Msg[] };
 
@@ -96,7 +99,15 @@ export function useAssistant(userId: string) {
       });
       const data = (await res.json()) as AssistantResponse & { error?: string };
       reply = res.ok
-        ? { role: "assistant", text: data.reply, href: data.href, count: data.count, source: data.source, stay: data.stay }
+        ? {
+            role: "assistant",
+            text: data.reply,
+            href: data.href,
+            count: data.count,
+            source: data.source,
+            stay: data.stay,
+            proposal: data.proposal,
+          }
         : { role: "assistant", text: data.error ?? "Something went wrong. Please try again.", error: true };
     } catch {
       reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
@@ -109,11 +120,49 @@ export function useAssistant(userId: string) {
     if (href && href !== window.location.pathname + window.location.search) router.push(href);
   }
 
+  /** Marks the offered request on turn `index` as sent or cancelled. */
+  const settle = (index: number, requestState: Msg["requestState"], extra?: Msg) => {
+    const turns = read(userId).turns.map((t, i) => (i === index ? { ...t, requestState } : t));
+    write(userId, { ...read(userId), turns: extra ? [...turns, extra] : turns });
+  };
+
+  /** "Send request": only now does anything reach the advisor. */
+  async function sendRequest(index: number, when: string) {
+    const p = read(userId).turns[index]?.proposal;
+    if (!p || pending) return;
+    setPending(true);
+    let reply: Msg;
+    let ok = false;
+    try {
+      const res = await fetch("/api/assistant/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: p.topic, when, propertyId: p.propertyId }),
+      });
+      const data = (await res.json()) as { ref?: string; advisor?: { name: string }; error?: string };
+      ok = res.ok && !!data.ref;
+      const first = (data.advisor?.name ?? p.advisorName).split(" ")[0];
+      reply = ok
+        ? {
+            role: "assistant",
+            text: `Sent to ${data.advisor?.name ?? p.advisorName} (ref ${data.ref}).${when ? ` Preferred time: ${when}.` : ""} ${first} will confirm the time with you; nothing is booked until then.`,
+            source: "app",
+          }
+        : { role: "assistant", text: data.error ?? "The request couldn't be sent. Please try again.", error: true };
+    } catch {
+      reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
+    }
+    settle(index, ok ? "sent" : undefined, reply);
+    setPending(false);
+  }
+
   return {
     open: state.open,
     turns: state.turns,
     pending,
     ask,
+    sendRequest,
+    cancelRequest: (index: number) => settle(index, "cancelled"),
     setOpen: (open: boolean) => set({ open }),
     reset: () => write(userId, { open: true, turns: [] }),
   };
@@ -236,6 +285,15 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
                   <ArrowRight className="size-3.5" />
                 </Link>
               )}
+              {t.proposal && (
+                <RequestCard
+                  proposal={t.proposal}
+                  state={t.requestState}
+                  pending={chat.pending}
+                  onSend={(when) => chat.sendRequest(i, when)}
+                  onCancel={() => chat.cancelRequest(i)}
+                />
+              )}
               {t.source === "fallback" && (
                 <p className="mt-1 text-[11px] text-muted-foreground">Answered by the built-in search (no AI)</p>
               )}
@@ -290,6 +348,81 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
 }
 
 /** A reply: paragraphs, with lines starting "- " shown as a list. Plain text only (no HTML). */
+/** The assistant's offer to send a call or viewing request. Nothing is sent until "Send request". */
+function RequestCard({
+  proposal: p,
+  state,
+  pending,
+  onSend,
+  onCancel,
+}: {
+  proposal: RequestProposal;
+  state?: Msg["requestState"];
+  pending: boolean;
+  onSend: (when: string) => void;
+  onCancel: () => void;
+}) {
+  const [when, setWhen] = useState(p.when);
+  const title = p.topic === "viewing" ? "Request a viewing" : "Request a call";
+  if (state === "cancelled") return <p className="mt-2 text-xs text-muted-foreground">{title}: cancelled, nothing was sent.</p>;
+  if (state === "sent") {
+    return (
+      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-ink">
+        <Check className="size-3.5 text-crimson" /> {title}: sent to {p.advisorName}
+      </p>
+    );
+  }
+  return (
+    <form
+      data-request-card
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSend(when.trim());
+      }}
+      className="mt-3 rounded-panel border border-line bg-white p-4"
+    >
+      <p className="flex items-center gap-2 text-sm font-medium text-ink">
+        <Phone className="size-4 text-crimson" /> {title}
+      </p>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+        <dt className="text-muted-foreground">With</dt>
+        <dd className="text-ink">{p.advisorName}</dd>
+        <dt className="text-muted-foreground">About</dt>
+        <dd className="text-ink">{p.propertyName ?? "General (no specific property)"}</dd>
+      </dl>
+      <label className="mt-3 block text-[13px] text-muted-foreground">
+        Preferred time
+        <input
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+          maxLength={60}
+          placeholder="e.g. today at 14:50"
+          className="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none placeholder:text-muted-foreground/60 focus-visible:border-ink"
+        />
+      </label>
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-9 rounded-lg bg-crimson px-3.5 text-sm font-medium text-white hover:bg-crimson-dark disabled:opacity-60"
+        >
+          Send request
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-9 rounded-lg px-3 text-sm text-muted-foreground hover:text-ink"
+        >
+          Cancel
+        </button>
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        Goes to your advisor&apos;s enquiries inbox. They confirm the time with you.
+      </p>
+    </form>
+  );
+}
+
 function ReplyText({ text, error }: { text: string; error?: boolean }) {
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const raw of text.split("\n")) {

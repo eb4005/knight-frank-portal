@@ -14,14 +14,26 @@ export type AssistantRequest = {
   viewing?: string;
 };
 
+/** A call or viewing request the assistant offers to send; the investor confirms it in the chat. */
+export type RequestProposal = {
+  topic: "call" | "viewing";
+  /** Preferred time as the investor wrote it ("today at 14:50"); editable before sending. */
+  when: string;
+  propertyId?: string;
+  propertyName?: string;
+  advisorName: string;
+};
+
 export type AssistantResponse = {
   reply: string;
   /** Where to take the user: the filtered portal or the compare page. */
   href?: string;
   /** Results behind `href` (portal only). */
   count?: number;
-  /** "ai" when the language model answered, "fallback" for the built-in parser. */
-  source: "ai" | "fallback";
+  /** "ai" when the language model answered, "fallback" for the built-in parser, "app" for fixed replies (calls, greetings). */
+  source: "ai" | "fallback" | "app";
   /** true = show the link but don't navigate (answers about the shortlist or the open property). */
   stay?: boolean;
+  /** Offer to send a call or viewing request (shown with a "Send request" button). */
+  proposal?: RequestProposal;
 };
