@@ -18,7 +18,7 @@ export function ShareButton() {
           /* clipboard blocked: nothing to do */
         }
       }}
-      className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink transition-colors hover:text-crimson"
+      className="inline-flex h-9 items-center gap-2 text-[14px] font-medium text-ink transition-colors duration-150 hover:text-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
     >
       {copied ? <Check aria-hidden className="size-4 text-crimson" /> : <Share2 aria-hidden className="size-4 text-crimson" />}
       <span aria-live="polite">{copied ? "Link copied" : "Share"}</span>

@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useShortlist } from "./use-shortlist";
 
+const PLAIN =
+  "inline-flex h-9 items-center gap-2 text-[14px] font-medium text-ink transition-colors duration-150 hover:text-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson";
+
 /** "Save" on the property page: adds the deal to the investor's favourites. `plain`: a text link with a heart. */
 export function SaveButton({ userId, propertyId, plain = false }: { userId: string; propertyId: string; plain?: boolean }) {
   const { has, toggle } = useShortlist(userId);
@@ -15,7 +18,7 @@ export function SaveButton({ userId, propertyId, plain = false }: { userId: stri
         type="button"
         aria-pressed={saved}
         onClick={() => toggle(propertyId)}
-        className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink transition-colors hover:text-crimson"
+        className={PLAIN}
       >
         <Heart aria-hidden className={cn("size-4 text-crimson", saved && "fill-crimson")} />
         {saved ? "Saved to favourites" : "Save"}

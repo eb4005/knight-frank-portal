@@ -3,22 +3,22 @@
 import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AssistantPanel, EXAMPLES, useAssistant } from "@/components/assistant/assistant-panel";
+import { AssistantPanel, useAssistant } from "@/components/assistant/assistant-panel";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { SearchItem } from "@/lib/search-index";
 import { ASSET_CLASSES, REGIONS } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 
-/** A row either opens a page (href) or asks the assistant (ask). */
-type Row = { key: string; href?: string; ask?: string; title: string; subtitle?: string; group: string };
+/** A row opens a listing, a region or an asset class. */
+type Row = { key: string; href: string; title: string; subtitle?: string; group: string };
 
 /**
- * The "Ask about any opportunity… ⌘K" bar. Enter sends the question to the AI
- * assistant (which opens its panel and updates the portal). The rows below
- * still jump straight to a listing, region or asset class.
+ * The quick finder: "Search properties, cities, tenants… ⌘K". It only finds
+ * things; questions go to the assistant (the red chat button). When nothing
+ * matches, it offers to hand the text to the assistant instead.
  * Ctrl+K / ⌘K opens it from any page.
  */
-export function CommandBar({ items, userId }: { items: SearchItem[]; userId: string }) {
+export function CommandBar({ items, userId, investor = false }: { items: SearchItem[]; userId: string; investor?: boolean }) {
   const router = useRouter();
   const chat = useAssistant(userId);
   const [open, setOpen] = useState(false);
@@ -47,29 +47,34 @@ export function CommandBar({ items, userId }: { items: SearchItem[]; userId: str
     const listings: Row[] = (q ? items.filter((i) => hit(i.text)) : items.slice(0, 5))
       .slice(0, 8)
       .map((i) => ({ key: i.href, href: i.href, title: i.title, subtitle: i.subtitle, group: q ? "Opportunities" : "Suggested" }));
-    const ask: Row[] = q
-      ? [{ key: "ask", ask: query.trim(), title: `Ask the assistant: “${query.trim()}”`, group: "Assistant" }]
-      : EXAMPLES.slice(0, 2).map((e) => ({ key: `ex-${e}`, ask: e, title: e, group: "Ask the assistant" }));
-    return [...ask, ...listings, ...markets.slice(0, q ? 6 : 14)];
+    return [...listings, ...markets.slice(0, q ? 6 : 14)];
   }, [items, query]);
 
-  const go = (row: Row | undefined) => {
-    if (!row) return;
+  const close = () => {
     setOpen(false);
     setQuery("");
-    if (row.ask) void chat.ask(row.ask);
-    else if (row.href) router.push(row.href);
+  };
+  const go = (row: Row | undefined) => {
+    if (!row) return;
+    close();
+    router.push(row.href);
+  };
+  /** Only when nothing matched, and only if the user picks it. */
+  const askInstead = () => {
+    const text = query.trim();
+    close();
+    void chat.ask(text);
   };
 
   return (
     <>
       <button
         type="button"
-        onClick={() => (chat.open ? chat.setOpen(false) : setOpen(true))}
+        onClick={() => setOpen(true)}
         className="hidden h-10 w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-sm text-muted-foreground transition-colors hover:border-ink/40 md:flex"
       >
-        <Sparkles className="size-4 shrink-0 text-crimson" aria-hidden />
-        <span className="flex-1 truncate">Ask about any opportunity…</span>
+        <Search className="size-4 shrink-0" aria-hidden />
+        <span className="flex-1 truncate">Search properties, cities, tenants…</span>
         <kbd className="rounded border px-1.5 font-sans text-[11px] text-muted-foreground">⌘K</kbd>
       </button>
       {/* Phones: an icon in the header instead of the full bar. */}
@@ -92,7 +97,7 @@ export function CommandBar({ items, userId }: { items: SearchItem[]; userId: str
         <DialogContent showCloseButton={false} className="top-[18%] translate-y-0 gap-0 overflow-hidden rounded-panel p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Search opportunities</DialogTitle>
           <DialogDescription className="sr-only">
-            Search by name, city, asset class or tenant, or jump to a region.
+            Find a property by name, city or tenant, or jump to a region or asset class.
           </DialogDescription>
           <div className="flex items-center gap-3 border-b px-4">
             <Search className="size-4 text-muted-foreground" aria-hidden />
@@ -115,13 +120,26 @@ export function CommandBar({ items, userId }: { items: SearchItem[]; userId: str
                   go(rows[active]);
                 }
               }}
-              placeholder="Ask a question, or search a property, city or tenant…"
+              placeholder="Search a property, city, region or tenant…"
               aria-label="Search opportunities"
               className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted-foreground"
             />
           </div>
           <ul role="listbox" className="max-h-[min(60vh,440px)] overflow-y-auto py-2">
-            {rows.length === 0 && <li className="px-4 py-6 text-sm text-muted-foreground">No matches.</li>}
+            {rows.length === 0 && (
+              <li className="px-4 py-6 text-sm text-muted-foreground">
+                No matches.
+                {query.trim() && (
+                  <button
+                    type="button"
+                    onClick={askInstead}
+                    className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-crimson underline-offset-4 hover:underline"
+                  >
+                    <Sparkles className="size-3.5" aria-hidden /> Ask the assistant instead
+                  </button>
+                )}
+              </li>
+            )}
             {rows.map((r, i) => (
               <li key={r.key}>
                 {(i === 0 || rows[i - 1].group !== r.group) && (
@@ -140,7 +158,6 @@ export function CommandBar({ items, userId }: { items: SearchItem[]; userId: str
                     i === active && "bg-warm-2",
                   )}
                 >
-                  {r.ask && <Sparkles className="size-4 shrink-0 text-crimson" aria-hidden />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
                     {r.subtitle && <span className="block truncate text-xs text-muted-foreground">{r.subtitle}</span>}
@@ -151,11 +168,11 @@ export function CommandBar({ items, userId }: { items: SearchItem[]; userId: str
             ))}
           </ul>
           <p className="border-t bg-warm-2 px-4 py-2.5 text-[11px] text-muted-foreground">
-            Enter asks the assistant. ↑↓ to jump to a listing, region or asset class instead.
+            Enter opens the top match. ↑↓ to choose another. Questions go to the assistant (the red chat button).
           </p>
         </DialogContent>
       </Dialog>
-      <AssistantPanel chat={chat} />
+      <AssistantPanel chat={chat} investor={investor} />
     </>
   );
 }

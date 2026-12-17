@@ -33,7 +33,7 @@ export function ShortlistDocuments({ userId, items }: { userId: string; items: R
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-ink">{items[id].name}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                {items[id].place} · Information Memorandum{items[id].sample ? " · sample" : ""}
+                {items[id].place} · Information Memorandum
               </span>
             </span>
             <Download className="size-4 text-muted-foreground group-hover:text-ink" />

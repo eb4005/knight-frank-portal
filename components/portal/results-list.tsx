@@ -153,7 +153,6 @@ export function ResultsList({
                             <Check className="size-3" /> Fits mandate
                           </span>
                         )}
-                        {p.isSample && <span>Sample data</span>}
                       </p>
                     </div>
                   </div>

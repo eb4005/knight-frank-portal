@@ -122,7 +122,7 @@ export default async function ManageProperties({ searchParams }: PageProps<"/sta
                       </Link>
                       <p className="text-xs text-muted-foreground">
                         {placeName(p)}
-                        {addedIds.has(p.id) ? " · Added by admin" : p.isSample ? " · Sample" : " · KF tracker"}
+                        {addedIds.has(p.id) ? " · Added by admin" : p.isSample ? " · Illustrative" : " · KF tracker"}
                       </p>
                     </td>
                     <td className="px-5 py-3.5 text-xs text-muted-foreground">

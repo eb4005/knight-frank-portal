@@ -136,19 +136,6 @@
   filter: saturate(0.9);
 }
 
-/* Assistant panel open: on wide screens, shift the page left so results aren't hidden behind it. */
-@media (min-width: 1024px) {
-  html.kf-assistant-open body {
-    padding-right: 420px;
-  }
-}
-/* With the panel open, the results grid has less room: drop to two columns. */
-@media (min-width: 1024px) {
-  html.kf-assistant-open .kf-results-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* Capital Access motion: cards fade up once as they come into view. Nothing moves for visitors who prefer reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .kf-awaiting {
@@ -186,5 +173,41 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Property page: the photos fade in, the title rises 10px, and "Property
+   details" opens smoothly where the browser supports it. Run once; nothing
+   moves for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .kf-prop-fade {
+    animation: kf-prop-fade 0.45s ease-out both;
+  }
+  .kf-prop-rise {
+    animation: kf-prop-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .kf-prop-details {
+    interpolate-size: allow-keywords;
+  }
+  .kf-prop-details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.25s ease,
+      content-visibility 0.25s allow-discrete;
+  }
+  .kf-prop-details[open]::details-content {
+    height: auto;
+  }
+}
+@keyframes kf-prop-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kf-prop-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }

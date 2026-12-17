@@ -14,7 +14,7 @@ import { listingId, type Listing } from "@/lib/filters";
 import { toListings } from "@/lib/listings";
 import { getNdas } from "@/lib/nda";
 import { getProperties } from "@/lib/properties";
-import { recommend } from "@/lib/recommend";
+import { mandateQuery, recommend } from "@/lib/recommend";
 import { regionImage } from "@/lib/region-images";
 import { assetClassLabel, REGIONS, regionLabel, type AssetClassId } from "@/lib/taxonomy";
 import type { Mandate, Property } from "@/lib/types";
@@ -161,15 +161,7 @@ function symbol(currency: Mandate["currency"]) {
 
 /** The portal filtered to the whole mandate: the same deals counted as "matches". */
 function mandateHref(m: Mandate) {
-  const p = new URLSearchParams();
-  if (m.regions.length) p.set("region", m.regions.join(","));
-  if (m.assetClasses.length) p.set("asset", m.assetClasses.join(","));
-  if (m.dealSizeMin != null) p.set("minPrice", String(m.dealSizeMin));
-  if (m.dealSizeMax != null) p.set("maxPrice", String(m.dealSizeMax));
-  if (m.minYield != null) p.set("minYield", String(m.minYield));
-  if (m.freeholdOnly) p.set("tenure", "freehold");
-  p.set("ccy", m.currency);
-  return `/portal?${p.toString().replace(/%2C/g, ",")}`;
+  return `/portal?${mandateQuery(m)}`;
 }
 
 /** The mandate in one line, separated by fine dividers, with "Edit". */

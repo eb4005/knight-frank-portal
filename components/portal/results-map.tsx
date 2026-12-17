@@ -248,7 +248,6 @@ function MapItem({ listing: l }: { listing: Listing }) {
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {placeName(p)}
-          {p.isSample && " · Sample data"}
         </p>
       </div>
     </div>

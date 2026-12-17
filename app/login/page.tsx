@@ -74,7 +74,7 @@ export default async function LoginPage() {
             Your mandate, favourites and advisor in one place.
           </p>
           <LoginForm demoAccounts={DEMO_MODE ? listDemoAccounts() : []} />
-          <p className="mt-5 text-xs text-muted-foreground">Interactive prototype · Sample data</p>
+          <p className="mt-5 text-xs text-muted-foreground">Interactive prototype</p>
         </div>
       </div>
 

@@ -220,3 +220,38 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
   - The same Compare dock and comparison dialog replace the old banner and the trip to /compare; comparing or clearing never touches favourites.
   - Removing a favourite fades the card where it is, then the others glide into place (off with reduced motion). The heading and menu counts update at once.
   - New empty state. The favourites heart stays (Edwin asked to keep it, not use a bookmark).
+
+### Design round 4: property page refinement (2026-12-17, Edwin's brief; presentation only)
+- Matches the Opportunities look. Text, data, links, buttons and logic are unchanged; the visible text of three test pages was compared before and after and is identical.
+- **Gallery:** 6px corners, 8px gaps, a 1.025 photo zoom on hover (400ms), and a neater "View all photos" button.
+- **Info panel:** 36px serif title, green serif price with an 11px label, thin dividers, and Save / Share / Download IM as quiet 36px text actions.
+- **Cards:**
+  - Mandate: pale green, green ticks, and a "Full match" pill.
+  - Advisor: dark green, serif initials and name, and a red "Speak to Knight Frank".
+  - Documents: 6px corners.
+- **Key figures:** an ivory strip with green serif figures (26px), 10.5px uppercase labels and thin vertical dividers.
+- **Buttons:** 40px high; the Information Memorandum button is red (primary) and the others are outlined.
+- **Description:** an editorial panel, 15.5px text with line height 1.65.
+- **Highlights:** small red ticks.
+- **Accordion:** thin rules, opens in 250ms.
+- **Motion:** the gallery fades in (0.45s), the title block rises 10px (0.5s), and the strip, description and highlights reveal once, staggered (`components/reveal.tsx`). All motion is off with reduced motion.
+- **Locked pages:** restyled the same way, with nothing more shown.
+- **Not changed:** the location map (same size and position, never animated), the sticky bar, and every other page.
+
+### Round 5: advisor card, assistant window, "Sample data" wording (2026-12-17, Edwin's list)
+- **Advisor card** on the property page is white again (same border and corners as the Documents card); "Speak to Knight Frank" stays red. On locked pages the button is red too.
+- **Assistant as a chat window** (style inspired by Khalifa University's chatbot, in Knight Frank branding):
+  - A round red button in the bottom-right corner of every signed-in page opens a small window (390 × 620px; nearly full screen on phones).
+  - The window has a charcoal header with the white logo and a thin red rule. Assistant messages appear in white bubbles beside the four-square mark, and questions in charcoal bubbles.
+  - An empty chat shows a welcome line and three suggested questions.
+  - It floats over the page instead of pushing the page aside, and it sits above the compare bar when that is showing.
+  - The header "Ask about any opportunity" bar and ⌘K quick search are unchanged for now; Edwin to decide.
+- **"Based on my profile" questions** ("which would you suggest for my profile?", "what suits my mandate?", "any recommendations for me?") now search the investor's saved mandate, fresh each time. Earlier filters no longer carry over (before, a leftover "yield ≥ 6.5%" gave 0 results). It works with the AI and with the built-in search. A question that names its own region, asset class, price or yield stays an ordinary search.
+- **The chat clears on sign-out** and on the sign-in page, so the next person on the browser starts with an empty chat. It is still kept while you move between pages.
+- **"Answered by the built-in search (no AI)"** is no longer shown to users; the server logs it instead. Why it appeared: the local test server ran without the Groq key. On the live site the AI answers unless Groq fails or hits its free limit.
+- **"Sample data" wording removed** from cards, photos, the list and map views, the property page, compare, documents, login and the IM PDF (Edwin). The fictional listings are still disclosed in the footer ("Listings outside the UK are illustrative"), the property footnote and Research.
+- **Quick finder and chatbot separated (Edwin chose option A, same day):** the header bar is now only a finder.
+  - It reads "Search properties, cities, tenants… ⌘K" with a magnifying glass.
+  - It lists matching properties, regions and asset classes, and Enter opens the top match. It no longer shows "Ask the assistant" rows or example questions.
+  - Only when nothing matches does it offer one link, "Ask the assistant instead", which opens the chat window with the typed text.
+  - Questions go through the red chat button. Before this, Enter in the finder always went to the chatbot, even for a property name.

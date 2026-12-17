@@ -4,6 +4,7 @@ import { LogOut, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
+import { clearChats } from "@/components/assistant/assistant-panel";
 import { useShortlist } from "@/components/property/use-shortlist";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -95,7 +96,7 @@ export function MobileNav({
             );
           })}
         </nav>
-        <form action={logout} className="mt-auto border-t p-4">
+        <form action={logout} onSubmit={clearChats} className="mt-auto border-t p-4">
           <button type="submit" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-ink">
             <LogOut className="size-4" /> Sign out
           </button>
@@ -136,7 +137,7 @@ export function AvatarMenu({
             <p className="text-xs text-muted-foreground">{detail}</p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <form action={logout}>
+          <form action={logout} onSubmit={clearChats}>
             {/* Keep the menu open on select: closing it would unmount this form
                 before the browser submits it. The logout redirect leaves the page. */}
             <DropdownMenu.Item asChild onSelect={(e) => e.preventDefault()}>

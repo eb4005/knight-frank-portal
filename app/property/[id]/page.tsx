@@ -22,6 +22,7 @@ import { AppHeader } from "@/components/app-header";
 import { PageBar } from "@/components/page-bar";
 import { LocationMap } from "@/components/property/location-map";
 import { RecordView } from "@/components/property/use-recent";
+import { Reveal } from "@/components/reveal";
 import { MoneyText, placeName } from "@/components/property-card";
 import { EnquiryDialog } from "@/components/property/enquiry-dialog";
 import { Gallery } from "@/components/property/gallery";
@@ -92,7 +93,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
       />
       <main className="flex-1 bg-white">
         {user.role === "investor" && unlocked && <RecordView userId={user.id} propertyId={p.id} />}
-        <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-6 md:px-8 xl:px-12">
+        <Reveal className="mx-auto max-w-[1440px] px-5 pb-16 pt-6 md:px-8 xl:px-12">
           {justAdded && (
             <p role="status" className="mb-2 rounded-panel border border-crimson/30 bg-white px-5 py-3 text-sm text-ink">
               Published. This is the listing as investors see it
@@ -112,7 +113,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
           ) : (
             <LockedDetail p={p} user={user} advisor={advisor} enquire={enquire} />
           )}
-        </div>
+        </Reveal>
       </main>
       <AppFooter advisorName={advisor?.name} />
     </>
@@ -204,7 +205,6 @@ function FullDetail({
     p.knightFrankSale && "Knight Frank sale",
     p.status === "under-offer" && "Under offer",
     p.confidential && (ndaSignedAt ? `Confidential · NDA signed ${shortDate(ndaSignedAt)}` : "Confidential"),
-    p.isSample && "Sample data",
   ].filter((t): t is string => !!t);
   const images = p.images.length ? p.images : [ASSET_CLASS_IMAGE[p.assetClass]];
   const shownDetails = details.filter((d): d is [string, string] => Boolean(d[1]));
@@ -223,47 +223,49 @@ function FullDetail({
         </div>
 
         <div className="space-y-6">
-          <header data-detail-top>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          <header data-detail-top className="kf-prop-rise">
+            <p className="text-[11.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
               {placeName(p)} · {regionLabel(p.region)}
             </p>
-            <h1 className="mt-2 text-[34px] leading-[1.1] text-ink md:text-[40px]">{p.name}</h1>
+            <h1 className="mt-2.5 text-[30px] leading-[1.12] tracking-[-0.01em] text-ink md:text-[36px]">{p.name}</h1>
 
-            <p className="mt-5 text-sm text-ink">{priceLabel(p)}</p>
-            <p className="mt-0.5 text-[28px] font-semibold tabular-nums text-ink">
-              <MoneyText value={formatPrice(p)} />
-            </p>
-            {figures[0].note && <p className="text-xs text-muted-foreground">{figures[0].note}</p>}
+            <div className="mt-6 border-t border-[#e4e1da] pt-5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#555b58]">{priceLabel(p)}</p>
+              <p className="mt-1 font-heading text-[32px] leading-tight tabular-nums text-[#103b2e]">
+                <MoneyText value={formatPrice(p)} />
+              </p>
+              {figures[0].note && <p className="mt-0.5 text-xs text-muted-foreground">{figures[0].note}</p>}
+            </div>
 
-            <p className="mt-5 text-lg font-medium leading-snug text-ink">
+            <p className="mt-6 text-[16px] font-medium leading-snug text-ink">
               {p.subType} {p.strategy ? `· ${p.strategy} ` : ""}investment in {placeName(p)}
             </p>
-            <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">{p.summary}</p>
+            <p className="mt-2.5 text-[15.5px] leading-[1.65] text-muted-foreground">{p.summary}</p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-3">
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-[#e4e1da] py-1.5">
               {investor && <SaveButton userId={user.id} propertyId={p.id} plain />}
               <ShareButton />
               <a
                 href={`/property/${p.id}/im`}
                 download
-                className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink transition-colors hover:text-crimson"
+                className="inline-flex h-9 items-center gap-2 text-[14px] font-medium text-ink transition-colors duration-150 hover:text-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
               >
                 <Download aria-hidden className="size-4 text-crimson" /> Download IM
               </a>
             </div>
 
-            <p className="mt-5 text-xs text-muted-foreground">
+            <p className="mt-4 text-xs text-muted-foreground">
               Property ref: {p.id.toUpperCase()}
               {tags.length > 0 && <> · {tags.join(" · ")}</>}
             </p>
 
             {facts.length > 0 && (
-              <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3 text-[15px] text-ink" aria-label="Key facts">
+              <ul className="mt-5 flex flex-wrap gap-x-7 gap-y-3 text-[15px] text-ink" aria-label="Key facts">
                 {facts.map((f) => (
                   <li key={f.label} className="flex items-start gap-2">
                     <f.icon aria-hidden className="mt-0.5 size-4 text-muted-foreground" />
                     <span>
-                      <span className="block font-medium tabular-nums">{f.value}</span>
+                      <span className="block font-medium tabular-nums text-[#103b2e]">{f.value}</span>
                       <span className="block text-xs text-muted-foreground">{f.label}</span>
                     </span>
                   </li>
@@ -291,19 +293,27 @@ function FullDetail({
       </div>
 
       {/* ── Key figures ── */}
-      <dl className="mt-14 grid grid-cols-2 gap-y-8 border-y border-line py-8 sm:grid-cols-3 lg:grid-cols-6" data-key-figures>
+      <dl
+        className="mt-12 grid grid-cols-2 gap-y-6 rounded-[6px] border border-[#e4e1da] bg-[#faf9f6] py-6 sm:grid-cols-3 md:py-7 lg:grid-cols-6"
+        data-key-figures
+      >
         {figures.map((f) => (
-          <div key={f.label} className="px-3 text-center">
-            <dt className="text-sm text-muted-foreground">{f.label}</dt>
-            <dd className={cn("mt-1.5 whitespace-nowrap font-heading text-2xl tabular-nums text-ink", f.emphasis && "font-medium")}>
+          <div
+            key={f.label}
+            data-kf-reveal
+            // Thin dividers between the figures on the same row (2, 3 or 6 per row).
+            className="border-l border-[#e1e4df] px-4 text-center max-sm:[&:nth-child(2n+1)]:border-l-0 sm:max-lg:[&:nth-child(3n+1)]:border-l-0 lg:first:border-l-0"
+          >
+            <dt className="text-[10.5px] font-medium uppercase tracking-[0.11em] text-[#555b58]">{f.label}</dt>
+            <dd className={cn("mt-2 whitespace-nowrap font-heading text-[24px] leading-tight tabular-nums text-[#103b2e] md:text-[26px]", f.emphasis && "font-medium")}>
               <MoneyText value={f.value} />
             </dd>
-            {f.note && <dd className="mt-0.5 text-xs text-muted-foreground">{f.note}</dd>}
+            {f.note && <dd className="mt-1 text-[11.5px] text-muted-foreground">{f.note}</dd>}
           </div>
         ))}
       </dl>
-      <div className="mt-8 flex flex-wrap justify-center gap-4">
-        <OutlineLink href={`/property/${p.id}/im`} download>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <OutlineLink href={`/property/${p.id}/im`} download primary>
           Information Memorandum
         </OutlineLink>
         <OutlineLink href="#location">Location map</OutlineLink>
@@ -312,10 +322,10 @@ function FullDetail({
 
       {/* ── About the investment (full-width grey band): only when there is more than the summary above ── */}
       {p.description && (
-        <section className="-mx-5 mt-14 bg-warm-2 px-5 py-14 md:-mx-8 md:px-8 xl:-mx-12 xl:px-12">
-          <div className="mx-auto max-w-[850px]">
-            <h2 className="text-[34px] leading-tight text-ink">A little more about the investment</h2>
-            <p className="mt-6 text-[17px] leading-relaxed text-ink/85">{p.description}</p>
+        <section data-kf-reveal className="mx-auto mt-14 max-w-[1000px] rounded-[6px] border border-[#ece9e2] bg-[#faf9f6] px-6 py-10 md:px-14 md:py-12">
+          <div className="mx-auto max-w-[720px]">
+            <h2 className="text-[26px] leading-tight text-ink md:text-[28px]">A little more about the investment</h2>
+            <p className="mt-5 text-[15.5px] leading-[1.65] text-ink/85">{p.description}</p>
           </div>
         </section>
       )}
@@ -323,11 +333,11 @@ function FullDetail({
       <div className="mx-auto max-w-[850px]">
         {p.highlights.length > 0 && (
           <section className="mt-14">
-            <h2 className="text-[34px] leading-tight text-ink">Key investment highlights</h2>
-            <ul className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+            <h2 data-kf-reveal className="text-[26px] leading-tight text-ink md:text-[28px]">Key investment highlights</h2>
+            <ul className="mt-5 grid gap-x-10 border-t border-[#ece9e2] sm:grid-cols-2">
               {p.highlights.map((h) => (
-                <li key={h} className="flex gap-3 text-[15px] leading-snug text-ink">
-                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-crimson" />
+                <li key={h} data-kf-reveal className="flex gap-3 border-b border-[#ece9e2] py-3.5 text-[15px] leading-[1.55] text-ink">
+                  <Check aria-hidden strokeWidth={2.25} className="mt-1 size-3.5 shrink-0 text-crimson" />
                   {h}
                 </li>
               ))}
@@ -336,15 +346,15 @@ function FullDetail({
         )}
 
         <section className="mt-14">
-          <h2 className="text-[30px] leading-tight text-ink">Additional information</h2>
-          <details className="group mt-4 border-b border-line">
-            <summary className="flex cursor-pointer list-none items-center justify-between py-5 text-xl font-medium text-ink [&::-webkit-details-marker]:hidden">
+          <h2 className="text-[26px] leading-tight text-ink md:text-[28px]">Additional information</h2>
+          <details className="kf-prop-details group mt-4 border-y border-[#e4e1da]">
+            <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-[17px] font-medium text-ink transition-colors duration-150 hover:text-crimson [&::-webkit-details-marker]:hidden">
               Property details
-              <ChevronDown aria-hidden className="size-5 text-crimson transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              <ChevronDown aria-hidden strokeWidth={1.75} className="size-[18px] text-crimson transition-transform duration-[250ms] group-open:rotate-180 motion-reduce:transition-none" />
             </summary>
-            <dl className="grid gap-x-8 pb-6 sm:grid-cols-2">
+            <dl className="grid gap-x-10 pb-6 sm:grid-cols-2">
               {shownDetails.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 border-b border-line py-2.5 text-sm">
+                <div key={k} className="flex justify-between gap-4 border-b border-[#ece9e2] py-3 text-[13.5px]">
                   <dt className="text-muted-foreground">{k}</dt>
                   <dd className="text-right font-medium text-foreground/90">{v}</dd>
                 </div>
@@ -365,12 +375,12 @@ function FullDetail({
           <>
             Added by {p.addedBy.name} on {longDate(p.addedBy.at)} through the admin&rsquo;s
             &ldquo;Add property&rdquo; form{p.addedBy.document ? `, from ${p.addedBy.document}` : ""}:
-            figures as entered and reviewed by Knight Frank staff. Shown as sample data in the prototype; the photo is a
+            figures as entered and reviewed by Knight Frank staff. The photo is a
             library image and does not show the asset.
           </>
         ) : p.isSample ? (
           <>
-            Sample data: a fictional opportunity for the prototype. Photos are illustrative
+            An illustrative opportunity created for the prototype. Photos are illustrative
             stock images and do not show the asset.
           </>
         ) : (
@@ -386,16 +396,25 @@ function FullDetail({
   );
 }
 
-const OUTLINE =
-  "inline-flex h-11 min-w-[200px] items-center justify-center border border-crimson px-5 text-sm font-semibold text-crimson transition-colors hover:bg-crimson hover:text-white";
+const BTN =
+  "inline-flex h-10 min-w-[190px] items-center justify-center rounded-[5px] border px-5 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson";
+/** Secondary actions: quiet outline. The memorandum is the primary one, in Knight Frank red. */
+const OUTLINE = `${BTN} border-[#c9cfc9] bg-white text-ink hover:border-ink`;
+const PRIMARY = `${BTN} border-crimson bg-crimson text-white hover:border-crimson-dark hover:bg-crimson-dark`;
 
-function OutlineLink({ href, download, children }: { href: string; download?: boolean; children: React.ReactNode }) {
+function OutlineLink({
+  href,
+  download,
+  primary,
+  children,
+}: {
+  href: string;
+  download?: boolean;
+  primary?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <a
-      href={href}
-      download={download}
-      className={OUTLINE}
-    >
+    <a href={href} download={download} className={primary ? PRIMARY : OUTLINE}>
       {children}
     </a>
   );
@@ -432,7 +451,7 @@ function MapBlock({ p }: { p: Property }) {
 
 /** How exact the pin is, so nobody mistakes a town-centre pin for the building. */
 function locationNote(p: Property) {
-  if (p.isSample) return `${placeName(p)}: approximate location (sample)`;
+  if (p.isSample) return `${placeName(p)}: approximate location`;
   if (p.locationPrecision === "postcode") return `${p.address ?? placeName(p)} (postcode location)`;
   if (p.locationPrecision === "street") return `${p.address ?? placeName(p)}: approximate location`;
   return `${placeName(p)}: town location only, exact address not published`;
@@ -455,18 +474,33 @@ function MandateFit({ p, m }: { p: Property; m: Mandate }) {
   ].filter((r) => r.show);
   const met = rows.filter((r) => r.ok).length;
   return (
-    <div className="rounded-panel border border-line p-5">
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-sans text-sm font-semibold text-ink">Your mandate</h2>
-        <span className={cn("text-xs font-medium", met === rows.length ? "text-ink" : "text-muted-foreground")}>
+    <div className="rounded-[6px] border border-[#dde5de] bg-[#f5f8f5] px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-[#dde5de] pb-3">
+        <h2 className="font-heading text-[17px] text-[#17382e]">Your mandate</h2>
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+            met === rows.length ? "bg-[#103b2e] text-white" : "border border-[#c9d3cb] text-muted-foreground",
+          )}
+        >
           {met === rows.length ? "Full match" : `${met} of ${rows.length} criteria`}
         </span>
       </div>
-      <ul className="mt-3 space-y-2 text-sm">
+      <ul className="mt-1 text-[13.5px]">
         {rows.map((r) => (
-          <li key={r.label} className={cn("flex items-center gap-2", !r.ok && "text-muted-foreground")}>
-            {r.ok ? <Check className="size-4 text-ink" /> : <Minus className="size-4 text-muted-foreground/60" />}
-            {r.label}
+          <li
+            key={r.label}
+            className={cn(
+              "flex items-center justify-between gap-3 border-b border-[#e6ece7] py-2 last:border-b-0",
+              r.ok ? "text-ink" : "text-muted-foreground",
+            )}
+          >
+            <span>{r.label}</span>
+            {r.ok ? (
+              <Check aria-label="Met" strokeWidth={2.25} className="size-4 shrink-0 text-[#103b2e]" />
+            ) : (
+              <Minus aria-label="Not met" className="size-4 shrink-0 text-muted-foreground/60" />
+            )}
           </li>
         ))}
       </ul>
@@ -477,22 +511,22 @@ function MandateFit({ p, m }: { p: Property; m: Mandate }) {
 function AdvisorCard({ advisor, children }: { advisor: User | null; children: React.ReactNode }) {
   const initials = advisor?.name.split(" ").map((n) => n[0]).join("") ?? "KF";
   return (
-    <div className="rounded-panel bg-ink p-6 text-white">
-      <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/55">
+    <div className="rounded-[6px] border border-line bg-white p-6 text-ink">
+      <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
         Your Knight Frank advisor
       </p>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold">
+      <div className="mt-4 flex items-center gap-3.5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#f5f8f5] font-heading text-[17px] tracking-wide text-[#103b2e] ring-1 ring-[#dde5de]">
           {initials}
         </span>
         <div className="min-w-0">
-          <p className="font-medium">{advisor?.name ?? "Capital Markets team"}</p>
-          {advisor?.title && <p className="text-xs text-white/65">{advisor.title}</p>}
+          <p className="font-heading text-[19px] leading-tight">{advisor?.name ?? "Capital Markets team"}</p>
+          {advisor?.title && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{advisor.title}</p>}
         </div>
       </div>
       {advisor?.phone && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-white/80">
-          <Phone className="size-3.5" /> {advisor.phone}
+        <p className="mt-4 flex items-center gap-2.5 border-t border-line pt-4 text-[13.5px] tabular-nums text-ink">
+          <Phone aria-hidden className="size-3.5 text-muted-foreground" /> {advisor.phone}
         </p>
       )}
       <div className="mt-4">{children}</div>
@@ -502,19 +536,21 @@ function AdvisorCard({ advisor, children }: { advisor: User | null; children: Re
 
 function DocumentsCard({ id }: { id: string }) {
   return (
-    <div className="rounded-panel border border-line p-5">
-      <h2 className="font-sans text-sm font-semibold text-ink">Documents</h2>
+    <div className="rounded-[6px] border border-[#e4e1da] bg-white px-5 py-4">
+      <h2 className="border-b border-[#ece9e2] pb-3 font-heading text-[17px] text-[#17382e]">Documents</h2>
       <a
         href={`/property/${id}/im`}
         download
-        className="group mt-3 flex items-center gap-3 rounded-lg border border-line p-3 transition-colors hover:border-ink/40 hover:bg-warm-2"
+        className="group mt-3 flex items-center gap-3 rounded-[5px] border border-[#e4e1da] px-3.5 py-3 transition-colors duration-150 hover:border-[#c9cfc9] hover:bg-[#faf9f6]"
       >
-        <FileText className="size-5 text-crimson" />
-        <span className="flex-1">
-          <span className="block text-sm font-medium">Information Memorandum</span>
-          <span className="block text-xs text-muted-foreground">PDF · sample</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[5px] bg-[#faf9f6] ring-1 ring-[#ece9e2]">
+          <FileText aria-hidden className="size-[18px] text-crimson" />
         </span>
-        <Download className="size-4 text-muted-foreground group-hover:text-ink" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-medium text-ink">Information Memorandum</span>
+          <span className="block text-xs text-muted-foreground">PDF</span>
+        </span>
+        <Download aria-hidden className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-crimson" />
       </a>
     </div>
   );
@@ -538,11 +574,11 @@ function LockedDetail({
   const sign = signNda.bind(null, p.id);
   return (
     <>
-      <header className="mt-5">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+      <header className="kf-prop-rise mt-5">
+        <p className="text-[11.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
           {regionLabel(p.region)} · {assetClassLabel(p.assetClass, true)}
         </p>
-        <h1 className="mt-2 text-3xl text-ink md:text-[2.6rem] md:leading-tight">
+        <h1 className="mt-2.5 text-[30px] leading-[1.12] tracking-[-0.01em] text-ink md:text-[36px]">
           Off-market opportunity
         </h1>
         <div className="mt-3 flex gap-2 text-xs">
@@ -554,7 +590,7 @@ function LockedDetail({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
-          <div className="relative flex h-72 items-center justify-center overflow-hidden rounded-panel bg-ink sm:h-96">
+          <div className="kf-prop-fade relative flex h-72 items-center justify-center overflow-hidden rounded-[6px] bg-ink sm:h-96">
             <Image
               src={ASSET_CLASS_IMAGE[p.assetClass]}
               alt=""
@@ -573,13 +609,13 @@ function LockedDetail({
             </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-3 divide-x divide-line rounded-panel border border-line">
+          <dl className="mt-6 grid grid-cols-3 divide-x divide-[#e1e4df] rounded-[6px] border border-[#e4e1da] bg-[#faf9f6]">
             <LockedFigure label="Price guide" value={guide} />
             <LockedFigure label="Region" value={regionLabel(p.region)} />
             <LockedFigure label="Asset class" value={assetClassLabel(p.assetClass, true)} />
           </dl>
 
-          <h2 className="mt-10 text-2xl text-ink">What you receive after signing</h2>
+          <h2 className="mt-10 text-[26px] leading-tight text-ink">What you receive after signing</h2>
           <ul className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             {[
               "Name, address and location map",
@@ -587,8 +623,8 @@ function LockedDetail({
               "Tenancy, lease terms and occupancy",
               "Information Memorandum (PDF)",
             ].map((x) => (
-              <li key={x} className="flex gap-3 rounded-lg bg-warm-2 p-4">
-                <Check className="mt-0.5 size-4 shrink-0 text-ink" /> {x}
+              <li key={x} className="flex gap-3 rounded-[6px] border border-[#ece9e2] bg-[#faf9f6] p-4">
+                <Check strokeWidth={2.25} className="mt-0.5 size-4 shrink-0 text-[#103b2e]" /> {x}
               </li>
             ))}
           </ul>
@@ -596,8 +632,8 @@ function LockedDetail({
 
         {user.role === "investor" && (
           <aside className="space-y-5 lg:sticky lg:top-[92px] lg:self-start">
-            <div className="rounded-panel border border-line p-6">
-              <h2 className="font-sans text-base font-semibold text-ink">Sign the NDA to unlock</h2>
+            <div className="rounded-[6px] border border-[#e4e1da] bg-white p-6">
+              <h2 className="font-heading text-[20px] leading-tight text-ink">Sign the NDA to unlock</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 This asset is being sold off-market. The vendor asks every investor to
                 sign a non-disclosure agreement before seeing the details.
@@ -611,7 +647,7 @@ function LockedDetail({
                 action={enquire}
                 propertyName="this off-market opportunity"
                 advisorName={advisor?.name}
-                variant="outline"
+                variant="primary"
               />
             </AdvisorCard>
           </aside>
@@ -624,8 +660,8 @@ function LockedDetail({
 function LockedFigure({ label, value }: { label: string; value: string }) {
   return (
     <div className="p-4 sm:p-5">
-      <dt className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-heading text-lg text-ink sm:text-xl">
+      <dt className="text-[10.5px] font-medium uppercase tracking-[0.11em] text-[#555b58]">{label}</dt>
+      <dd className="mt-1.5 font-heading text-lg text-[#103b2e] sm:text-[22px]">
         <MoneyText value={value} />
       </dd>
     </div>

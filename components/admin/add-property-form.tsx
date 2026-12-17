@@ -257,8 +257,7 @@ export function AddPropertyForm() {
             {publishing && <Loader2 className="animate-spin" />} Publish listing
           </Button>
           <p className="text-xs text-muted-foreground">
-            Photos: library images for the asset class (labelled as illustrative). Prototype: shown as
-            sample data.
+            Photos: library images for the asset class (labelled as illustrative).
           </p>
           {state?.error && (
             <p role="alert" className="w-full text-sm text-crimson">

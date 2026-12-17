@@ -120,7 +120,7 @@ export function PropertyCard({
             <span className="text-muted-foreground">{regionLabel(p.region)}</span>
           )}
           <span className="text-muted-foreground">
-            {p.isSample ? "Sample data" : p.imageCaption ? `KF tracker · ${p.imageCaption}` : "KF tracker"}
+            {p.isSample ? "" : p.imageCaption ? `KF tracker · ${p.imageCaption}` : "KF tracker"}
           </span>
         </div>
       </div>

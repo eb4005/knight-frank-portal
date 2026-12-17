@@ -35,7 +35,7 @@ export function compareRows(m?: Mandate | null): CompareRow[] {
     },
     { label: "WAULT", value: (p) => (p.wault ? `${p.wault} years` : "Not stated") },
     ...(m ? [{ label: "Your mandate", value: (p: Property) => (fitsMandate(p, m) ? "Fits" : "Partial fit") }] : []),
-    { label: "Source", value: (p) => (p.isSample ? "Sample data" : "KF Private Office tracker, Oct 2024") },
+    { label: "Source", value: (p) => (p.isSample ? "Illustrative listing" : "KF Private Office tracker, Oct 2024") },
   ];
 }
 

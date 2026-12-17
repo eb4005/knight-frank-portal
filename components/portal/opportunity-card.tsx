@@ -83,7 +83,6 @@ function OpenOpportunity({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] px-[5%] pb-[5%] text-white">
           <p className={city}>
             {placeName(p)}
-            {p.isSample && <span className="opacity-70"> · Sample data</span>}
           </p>
           <h3 className={title}>
             {/* The whole card opens the property (link stretched over the card). */}
@@ -203,7 +202,7 @@ function QuickView({
       <SheetContent side="right" className={drawer}>
         <div className="p-6 pt-12">
           <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-            Investment snapshot{p.isSample ? " · Sample data" : ""}
+            Investment snapshot
           </p>
           <div className="relative mt-3 aspect-[1.65] overflow-hidden rounded-[4px] bg-warm">
             {p.images[0] && <Image src={p.images[0]} alt="" fill sizes="460px" className="object-cover" />}

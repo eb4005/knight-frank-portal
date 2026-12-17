@@ -82,7 +82,7 @@ function ImmersiveProperty({ p, fits, priority, userId }: { p: Property; fits: b
             <span className="text-white/75">{regionLabel(p.region)}</span>
           )}
           <span className="text-white/75">
-            {p.isSample ? "Sample data" : p.imageCaption ? `KF tracker · ${p.imageCaption}` : "KF tracker"}
+            {p.isSample ? "" : p.imageCaption ? `KF tracker · ${p.imageCaption}` : "KF tracker"}
           </span>
         </div>
       </div>

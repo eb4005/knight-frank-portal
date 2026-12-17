@@ -13,7 +13,7 @@ import {
 } from "@/lib/filters";
 import { formatIncome, formatMoney, formatPrice, formatSize, formatYieldOf, priceLabel } from "@/lib/format";
 import { ASSET_CLASSES, REGIONS, assetClassLabel, regionLabel } from "@/lib/taxonomy";
-import { mandateFit } from "@/lib/recommend";
+import { mandateFit, mandateQuery } from "@/lib/recommend";
 import type { Mandate, Property, User } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 import { getEnquiries } from "@/lib/activity";
@@ -83,12 +83,18 @@ async function answer(
   const prev = parseFilters(new URLSearchParams(req.current), d);
   const countries = [...new Set(listings.flatMap((l) => (l.locked ? [] : [l.property.country])))].sort();
 
-  // 1. Understand
+  // 1. Understand. "What would you suggest for my profile?" is a fresh search on
+  // the investor's saved mandate (earlier filters don't carry over).
+  const mandate = user.role === "investor" ? user.mandate : undefined;
+  const byMandate = mandate ? mandateSearch(req, mandate, d) : null;
   let source: AssistantResponse["source"] = "fallback";
-  let intent: Intent | null = null;
-  if (aiConfigured()) {
+  let intent: Intent | null = byMandate ? { action: "search", filters: byMandate } : null;
+  if (byMandate) {
+    if (aiConfigured()) source = "ai";
+  } else if (aiConfigured()) {
     intent = await understand(req, prev, d, countries);
     if (intent) source = "ai";
+    else console.warn("assistant: AI unavailable, answered by the built-in search");
   }
   const cities = [...new Set(listings.flatMap((l) => (l.locked ? [] : [l.property.city])))];
   intent ??= parseMessage(req.message, prev, d, cities);
@@ -115,6 +121,7 @@ async function answer(
   }
 
   const facts = {
+    basis: byMandate && mandate ? describeMandate(mandate) : null,
     filters: describeFilters(f),
     total: results.length,
     lockedInResults,
@@ -410,7 +417,7 @@ function aboutTemplate(facts: AboutFacts, aiFailed: boolean) {
   const parts = [facts.rows.length === 1 ? "Here are the key facts:" : `Your ${facts.rows.length} saved deals:`, ...lines];
   if (facts.rows[0]?.highlights.length && facts.rows.length === 1) parts.push(`Highlights: ${facts.rows[0].highlights.join("; ")}.`);
   if (facts.confidentialSavedNotShown) parts.push(`${facts.confidentialSavedNotShown} saved confidential deal(s) need an NDA first.`);
-  if (aiFailed) parts.push("(Answered by the built-in search; the AI service didn't respond.)");
+  if (aiFailed) console.warn("assistant: AI reply failed, used the built-in summary");
   return parts.join("\n");
 }
 
@@ -506,6 +513,7 @@ function compactFilters(f: Filters, d: FilterDefaults) {
 // ─── Step 3: rows → reply ───────────────────────────────────────────────────
 
 type Facts = {
+  basis: string | null;
   filters: string;
   total: number;
   lockedInResults: number;
@@ -524,6 +532,7 @@ Rules:
 - A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
 - Do not mention off-market or confidential deals at all; the app adds that line itself. "total" may include them, so describe the listed deals rather than quoting total.
 - If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
+- If basis is set, the investor asked what suits their profile: say these deals are picked from their saved mandate (basis) and, in a few words, why the top ones suit it.
 - If total is 0, say nothing matches and suggest which filter to relax.
 - You only search and explain listings. You cannot book calls or meetings, send messages, or contact anyone: never offer to, and never say something has been arranged.
 - Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
@@ -556,7 +565,7 @@ function row(p: Property, fits: boolean, withSummary = false) {
     wault: p.wault ? `${p.wault} years` : "Not stated",
     fitsMandate: fits,
     summary: withSummary ? p.summary?.slice(0, 220) : undefined,
-    data: p.isSample ? "sample" : "Knight Frank tracker",
+    data: p.isSample ? "illustrative" : "Knight Frank tracker",
   };
 }
 
@@ -568,12 +577,28 @@ function offMarketLine(n: number, f: Filters) {
   return `${n} off-market ${what}${n === 1 ? "deal" : "deals"}${where} may also be relevant. Their details are released after you sign an NDA.`;
 }
 
+// "Taking my profile into account, which would you suggest?", "what suits my
+// mandate?", "any recommendations for me?". A message that names its own
+// region, asset class, price or yield is an ordinary search instead.
+const PROFILE_WORDS =
+  /\b(my (investment )?(profile|mandate|criteria|preferences|requirements|strategy)|based on (me|my)|for me|suits? me|suitable for me|(would|do|can|could) you (suggest|recommend)|recommend(ation)?s?|what should i (buy|invest in|look at))\b/;
+
+function mandateSearch(req: AssistantRequest, m: Mandate, d: FilterDefaults): Filters | null {
+  if (!PROFILE_WORDS.test(req.message.toLowerCase())) return null;
+  const own = parseMessage(req.message, parseFilters(new URLSearchParams(""), d), d).filters;
+  const namesItsOwn =
+    own.regions.length || own.assets.length || own.minYield != null || own.minPrice != null || own.maxPrice != null || own.tenure;
+  if (namesItsOwn) return null;
+  return { ...parseFilters(new URLSearchParams(mandateQuery(m)), d), sort: "match" };
+}
+
 /** The built-in reply when no AI is available: built only from the results. */
 function templateReply(action: Intent["action"], facts: Facts, aiFailed: boolean) {
   const parts: string[] = [];
   if (action === "answer") {
     parts.push("I can only answer detailed questions when the AI service is available. Here are the current results.");
   }
+  if (facts.basis) parts.push(`Based on your mandate (${facts.basis}):`);
   if (facts.total === 0) {
     parts.push(`Nothing matches ${facts.filters}. Try widening the yield or price range, or another region.`);
   } else {
@@ -587,7 +612,7 @@ function templateReply(action: Intent["action"], facts: Facts, aiFailed: boolean
   const locked = facts.lockedInResults + facts.lockedHiddenByDetailFilters;
   if (locked) parts.push(`${locked} further off-market ${locked === 1 ? "deal needs" : "deals need"} an NDA.`);
   if (facts.note) parts.push(facts.note);
-  if (aiFailed) parts.push("(Answered by the built-in search; the AI service didn't respond.)");
+  if (aiFailed) console.warn("assistant: AI reply failed, used the built-in summary");
   return parts.join(" ");
 }
 

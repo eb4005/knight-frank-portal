@@ -57,7 +57,7 @@ export async function buildImPdf(
   opts: { origin: string; ndaSignedAt?: string },
 ) {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${p.name}: Information Memorandum (${p.isSample ? "sample" : "prototype"})`);
+  doc.setTitle(`${p.name}: Information Memorandum (prototype)`);
   doc.setAuthor("Knight Frank (prototype)");
   const page = doc.addPage([W, H]);
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
@@ -71,7 +71,7 @@ export async function buildImPdf(
   page.drawRectangle({ x: 0, y: H - 72, width: W, height: 72, color: NAVY });
   page.drawRectangle({ x: M, y: H - 48, width: 3, height: 22, color: RED });
   text(page, "Knight Frank", M + 10, H - 44, 18, serif, rgb(1, 1, 1));
-  const tag = `INFORMATION MEMORANDUM  ·  ${p.isSample ? "SAMPLE" : "PROTOTYPE"}`;
+  const tag = `INFORMATION MEMORANDUM  ·  PROTOTYPE`;
   text(page, tag, W - M - bold.widthOfTextAtSize(tag, 8), H - 41, 8, bold, rgb(1, 1, 1));
 
   let y = H - 108;
@@ -154,7 +154,7 @@ export async function buildImPdf(
       opts.ndaSignedAt ? "  ·  Confidential: released under NDA" : ""
     }`,
     p.isSample
-      ? "Sample document for the Knight Frank investment portal prototype. The property and all figures are fictional sample data."
+      ? "Illustrative document for the Knight Frank investment portal prototype. The property and its figures are illustrative."
       : `Prototype IM generated from the Knight Frank Private Office Commercial Opportunity Tracker, October 2024 (page ${p.source?.page}). Figures as published.`,
   ];
   footer.forEach((line, k) => text(page, line, M, 50 - k * 12, 7, sans, GREY));

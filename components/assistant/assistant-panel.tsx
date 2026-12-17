@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowRight, Check, Loader2, Phone, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, MessageSquare, Phone, RotateCcw, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Logo } from "@/components/brand/logo";
 import { readShortlist } from "@/components/property/use-shortlist";
 import type { AssistantResponse, ChatTurn, RequestProposal } from "@/lib/assistant/types";
 import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
 
-// The assistant's chat panel. It slides in from the right and stays open while
-// the portal behind it updates. The conversation is kept for this browser tab
+// The assistant's chat window. It floats in the bottom-right corner and stays
+// open while the portal behind it updates. The conversation is kept for this browser tab
 // (session storage, per user), so it survives moving between pages.
 
 type Msg = ChatTurn & {
@@ -175,21 +176,34 @@ export const EXAMPLES = [
   "Logistics in Europe between €50m and €150m, above 6%, excluding leasehold",
 ];
 
-export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant> }) {
+/** Clears every saved conversation in this tab. Called on sign-out and on the sign-in page. */
+export function clearChats() {
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith("kf_chat_")) sessionStorage.removeItem(k);
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
+/** First questions offered in an empty chat. Investors also get one about their own mandate. */
+const MANDATE_QUESTION = "Which opportunities suit my mandate?";
+
+/**
+ * The assistant as a small chat window: a round Knight Frank button in the
+ * bottom-right corner of every page opens it, and it floats over the page.
+ */
+export function AssistantPanel({ chat, investor = false }: { chat: ReturnType<typeof useAssistant>; investor?: boolean }) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const { open, turns, pending, ask, setOpen, reset } = chat;
+  const starters = investor ? [MANDATE_QUESTION, ...EXAMPLES.slice(0, 2)] : EXAMPLES.slice(0, 3);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
-    // On wide screens the page makes room for the panel instead of hiding behind it.
-    document.documentElement.classList.toggle("kf-assistant-open", open);
-    return () => document.documentElement.classList.remove("kf-assistant-open");
   }, [open]);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [turns.length, pending]);
+  }, [turns.length, pending, open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -197,153 +211,188 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
 
-  if (!open) return null;
-
   const send = (text: string) => {
     void ask(text);
     setDraft("");
   };
 
   return (
-    <aside
-      aria-label="Investment assistant"
-      className="fixed inset-x-0 bottom-0 top-[68px] z-40 flex flex-col border-l border-line bg-white shadow-[-12px_0_40px_rgba(0,0,0,0.12)] animate-in fade-in slide-in-from-right-4 duration-200 motion-reduce:animate-none md:left-auto md:w-[420px]"
-    >
-      <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-        <span className="flex size-8 items-center justify-center rounded-full bg-crimson/10">
-          <Sparkles className="size-4 text-crimson" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-sans text-sm font-semibold text-ink">Investment assistant</h2>
-          <p className="text-[11px] text-muted-foreground">Answers only from the live listings you can see</p>
-        </div>
-        {turns.length > 0 && (
-          <button
-            type="button"
-            onClick={reset}
-            className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-warm-2 hover:text-ink"
-            aria-label="New conversation"
-            title="New conversation"
-          >
-            <RotateCcw className="size-4" />
-          </button>
+    <>
+      {/* The launcher. It stays above the compare bar when that is showing. */}
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-label={open ? "Close the investment assistant" : "Open the investment assistant"}
+        aria-expanded={open}
+        title={open ? "Close" : "Ask Knight Frank"}
+        data-assistant-launcher
+        className={cn(
+          "fixed right-5 bottom-[calc(20px+var(--kf-dock,0px))] z-50 flex size-14 items-center justify-center rounded-full bg-crimson text-white shadow-[0_10px_30px_rgba(208,16,58,0.35)] transition-[background-color,transform] duration-200 hover:bg-crimson-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson motion-safe:hover:scale-105",
+          open && "max-sm:hidden",
         )}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-warm-2 hover:text-ink"
-          aria-label="Close assistant"
-        >
-          <X className="size-4" />
-        </button>
-      </header>
-
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
-        {turns.length === 0 && (
-          <div>
-            <p className="text-sm leading-relaxed text-ink">
-              Ask in your own words. I turn the question into filters, the portal shows the matching
-              deals, and I summarise them. I never invent properties or figures.
-            </p>
-            <p className="mt-5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Try</p>
-            <ul className="mt-2 space-y-2">
-              {EXAMPLES.map((q) => (
-                <li key={q}>
-                  <button
-                    type="button"
-                    onClick={() => send(q)}
-                    className="w-full rounded-lg border border-line px-3 py-2.5 text-left text-[13px] text-ink transition-colors hover:border-ink/40 hover:bg-warm-2"
-                  >
-                    {q}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {turns.map((t, i) =>
-          t.role === "user" ? (
-            <p key={i} className="ml-10 rounded-panel rounded-br-md bg-warm px-4 py-2.5 text-sm text-ink">
-              {t.text}
-            </p>
-          ) : (
-            <div key={i} className="mr-4">
-              <ReplyText text={t.text} error={t.error} />
-              {t.href && (
-                <Link
-                  href={t.href}
-                  className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-crimson underline-offset-4 hover:underline"
-                >
-                  {t.href.startsWith("/compare")
-                    ? "Open the comparison"
-                    : t.href.startsWith("/favourites")
-                      ? "Open your favourites"
-                      : t.href.startsWith("/property/")
-                        ? "Open the property"
-                        : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              )}
-              {t.proposal && (
-                <RequestCard
-                  proposal={t.proposal}
-                  state={t.requestState}
-                  pending={chat.pending}
-                  onSend={(when) => chat.sendRequest(i, when)}
-                  onCancel={() => chat.cancelRequest(i)}
-                />
-              )}
-              {t.source === "fallback" && (
-                <p className="mt-1 text-[11px] text-muted-foreground">Answered by the built-in search (no AI)</p>
-              )}
-            </div>
-          ),
-        )}
-
-        {pending && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Searching the listings…
-          </p>
-        )}
-        <div ref={endRef} />
-      </div>
-
-      <form
-        className="border-t border-line p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(draft);
-        }}
       >
-        <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2 focus-within:border-ink">
-          <textarea
-            ref={inputRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send(draft);
-              }
+        {open ? <X className="size-6" aria-hidden /> : <MessageSquare className="size-6" aria-hidden />}
+      </button>
+
+      {open && (
+        <aside
+          aria-label="Investment assistant"
+          className="fixed inset-x-2 bottom-2 top-[76px] z-50 flex flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_24px_60px_rgba(32,35,32,0.22)] animate-in fade-in slide-in-from-bottom-3 duration-200 motion-reduce:animate-none sm:inset-x-auto sm:right-5 sm:top-auto sm:bottom-[calc(88px+var(--kf-dock,0px))] sm:h-[min(620px,calc(100dvh-180px-var(--kf-dock,0px)))] sm:w-[390px]"
+        >
+          <header className="flex items-center gap-3 border-b-2 border-crimson bg-ink px-4 py-3.5 text-white">
+            <Logo tone="white" className="h-7" />
+            <div className="min-w-0 flex-1 border-l border-white/20 pl-3">
+              <h2 className="font-heading text-[16px] leading-tight">Investment assistant</h2>
+              <p className="truncate text-[11px] text-white/65">Answers only from live listings</p>
+            </div>
+            {turns.length > 0 && (
+              <button
+                type="button"
+                onClick={reset}
+                className="flex size-8 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+                aria-label="New conversation"
+                title="New conversation"
+              >
+                <RotateCcw className="size-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex size-8 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Close assistant"
+            >
+              <X className="size-4" />
+            </button>
+          </header>
+
+          <div className="flex-1 space-y-4 overflow-y-auto bg-[#faf9f6] px-4 py-5" aria-live="polite">
+            {turns.length === 0 && (
+              <div>
+                <Bubble>
+                  Welcome to Capital Access. Ask in your own words: I search the live listings, show the
+                  matching deals and summarise them. I never invent properties or figures.
+                </Bubble>
+                <p className="mt-5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Try asking</p>
+                <ul className="mt-2 space-y-2">
+                  {starters.map((q) => (
+                    <li key={q}>
+                      <button
+                        type="button"
+                        onClick={() => send(q)}
+                        className="w-full rounded-[10px] border border-line bg-white px-3 py-2.5 text-left text-[13px] text-ink transition-colors duration-150 hover:border-crimson/50 hover:text-crimson"
+                      >
+                        {q}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {turns.map((t, i) =>
+              t.role === "user" ? (
+                <p key={i} className="ml-10 rounded-[12px] rounded-br-[4px] bg-ink px-3.5 py-2.5 text-sm text-white">
+                  {t.text}
+                </p>
+              ) : (
+                <div key={i} className="mr-6">
+                  <Bubble>
+                    <ReplyText text={t.text} error={t.error} />
+                    {t.href && (
+                      <Link
+                        href={t.href}
+                        className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-crimson underline-offset-4 hover:underline"
+                      >
+                        {t.href.startsWith("/compare")
+                          ? "Open the comparison"
+                          : t.href.startsWith("/favourites")
+                            ? "Open your favourites"
+                            : t.href.startsWith("/property/")
+                              ? "Open the property"
+                              : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    )}
+                  </Bubble>
+                  {t.proposal && (
+                    <RequestCard
+                      proposal={t.proposal}
+                      state={t.requestState}
+                      pending={chat.pending}
+                      onSend={(when) => chat.sendRequest(i, when)}
+                      onCancel={() => chat.cancelRequest(i)}
+                    />
+                  )}
+                </div>
+              ),
+            )}
+
+            {pending && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Searching the listings…
+              </p>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          <form
+            className="border-t border-line bg-white p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(draft);
             }}
-            rows={1}
-            maxLength={500}
-            placeholder={turns.length ? "Refine: “now only freehold”…" : "Ask about any opportunity…"}
-            aria-label="Ask the assistant"
-            className="max-h-32 min-h-6 flex-1 resize-none bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted-foreground [field-sizing:content]"
-          />
-          <button
-            type="submit"
-            disabled={!draft.trim() || pending}
-            aria-label="Send"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-crimson text-white transition-colors hover:bg-crimson-dark disabled:opacity-40"
           >
-            <SendHorizontal className="size-4" />
-          </button>
-        </div>
-      </form>
-    </aside>
+            <div className="flex items-end gap-2 rounded-[10px] border border-border px-3 py-2 focus-within:border-ink">
+              <textarea
+                ref={inputRef}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send(draft);
+                  }
+                }}
+                rows={1}
+                maxLength={500}
+                placeholder={turns.length ? "Refine: “now only freehold”…" : "Ask about any opportunity…"}
+                aria-label="Ask the assistant"
+                className="max-h-32 min-h-6 flex-1 resize-none bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted-foreground [field-sizing:content]"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim() || pending}
+                aria-label="Send"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-crimson text-white transition-colors hover:bg-crimson-dark disabled:opacity-40"
+              >
+                <SendHorizontal className="size-4" />
+              </button>
+            </div>
+          </form>
+        </aside>
+      )}
+    </>
+  );
+}
+
+/** An assistant message: a white bubble with the Knight Frank mark beside it. */
+function Bubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-crimson">
+        {/* The four squares of the Knight Frank logo. */}
+        <svg viewBox="20 20 234 234" aria-hidden className="size-3.5 fill-white">
+          <polygon points="98.2,20.9 20.5,20.9 20.5,98 59.6,136.9 137.4,59.8" />
+          <polygon points="20.5,175.8 20.5,253 98.2,253 137.4,214.1 59.6,136.9" />
+          <polygon points="176.5,253 253.8,253 253.8,175.2 215.2,136.9 137.4,214.1" />
+          <polygon points="137.4,59.8 215.2,136.9 253.8,98.6 253.8,20.9 176.5,20.9" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1 rounded-[12px] rounded-tl-[4px] border border-line bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink">
+        {children}
+      </div>
+    </div>
   );
 }
 

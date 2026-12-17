@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDown, Eye, EyeOff, Loader2 } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { clearChats } from "@/components/assistant/assistant-panel";
 import { Button } from "@/components/ui/button";
 import type { DemoAccount } from "@/lib/users";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ const linkClass = "border-b border-crimson pb-0.5 text-ink transition-colors hov
 
 export function LoginForm({ demoAccounts }: { demoAccounts: DemoAccount[] }) {
   const [state, formAction, pending] = useActionState(login, undefined);
+  // A new sign-in starts with an empty assistant chat (it isn't carried over from the last person).
+  useEffect(clearChats, []);
   const [showPassword, setShowPassword] = useState(false);
   const [help, setHelp] = useState<keyof typeof HELP | null>(null);
   const toggleHelp = (k: keyof typeof HELP) => setHelp((h) => (h === k ? null : k));

@@ -56,7 +56,7 @@ export default async function ResearchPage() {
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-foreground/85">
                 Every UK listing in the portal ({tracker} live) comes from this tracker. Figures are shown as
                 published; anything not published is marked &ldquo;Not stated&rdquo;, and yields we calculated
-                from rent and price are labelled as gross. Listings in other regions are fictional sample data.
+                from rent and price are labelled as gross. Listings in other regions are illustrative.
               </p>
               <div className="mt-5 flex flex-wrap gap-4 text-sm">
                 <Link href="/portal?region=uk" className="inline-flex items-center gap-1 text-crimson underline-offset-4 hover:underline">

@@ -18,6 +18,19 @@ export function mandateFit(p: Property, m: Mandate) {
   };
 }
 
+/** The portal query for the whole mandate ("region=europe&asset=industrial&…"): the deals counted as matches. */
+export function mandateQuery(m: Mandate) {
+  const p = new URLSearchParams();
+  if (m.regions.length) p.set("region", m.regions.join(","));
+  if (m.assetClasses.length) p.set("asset", m.assetClasses.join(","));
+  if (m.dealSizeMin != null) p.set("minPrice", String(m.dealSizeMin));
+  if (m.dealSizeMax != null) p.set("maxPrice", String(m.dealSizeMax));
+  if (m.minYield != null) p.set("minYield", String(m.minYield));
+  if (m.freeholdOnly) p.set("tenure", "freehold");
+  p.set("ccy", m.currency);
+  return p.toString().replace(/%2C/g, ",");
+}
+
 /** True when a property meets every criterion in the mandate. */
 export function fitsMandate(p: Property, m: Mandate) {
   return Object.values(mandateFit(p, m)).every(Boolean);

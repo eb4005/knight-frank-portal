@@ -154,7 +154,7 @@ Example queries that must work:
 
 Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, intuitive, international, premium, branded.** It should feel like a premium institutional investment platform, closer to Bloomberg / private banking than a property portal.
 
-- **"Capital Access" design (adopted 2026-12-16, from Knight Frank's logo and Edwin's mockup):** charcoal `#202320`, crimson `#D0103A` (hover `#B00D31`), warm greys `#EFEFEB`/`#F7F7F4`, lines `#E6E6E1`. Crimson only for primary buttons, links, active states, region markers and the NDA lock; figures stay charcoal. Source Serif 4 (400) headings, Inter body, tabular numbers. Corners 8px on controls, 16px on panels/cards. Real logo in `components/brand/logo.tsx`. Footer: "Prototype built for Knight Frank technical assessment · Sample data".
+- **"Capital Access" design (adopted 2026-12-16, from Knight Frank's logo and Edwin's mockup):** charcoal `#202320`, crimson `#D0103A` (hover `#B00D31`), warm greys `#EFEFEB`/`#F7F7F4`, lines `#E6E6E1`. Crimson only for primary buttons, links, active states, region markers and the NDA lock; figures stay charcoal. Source Serif 4 (400) headings, Inter body, tabular numbers. Corners 8px on controls, 16px on panels/cards. Real logo in `components/brand/logo.tsx`. Footer: "Prototype built for Knight Frank technical assessment · Listings outside the UK are illustrative".
 - **Edwin's rule: keep it simple.** Professional, user-friendly and polished, but **minimal animation and 3D**: only gentle fades and hover states (under 0.3s, never blocking). (The globe was later dropped for the Panorama design, 2026-12-17.)
 - **Login:** one shared login page for all roles. The role is stored on the user record (never inferred from the email). A signed session cookie carries the user id and role; server-side checks protect every route; after login, users are redirected by role (investor → landing, advisor/admin → staff dashboard). Add one-click demo account buttons and a "Knight Frank staff sign in (SSO)" link showing the production journey.
 - Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
@@ -164,7 +164,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 - **Opportunities (2026-12-17, "Capital Access Final"):** a Filters button before Cards / List / Map, dark green #103b2e for the open filters and the active view. The filter sidebar is ivory #faf9f6 with a red bar on the selected row and slides in 280ms. Portal cards are the immersive photo-caption style with dark-green serif figures (`components/portal/opportunity-card.tsx`). The Overview has a gentle scroll reveal (`components/reveal.tsx`, never on maps). The map view stays as it is.
 - Inside the portal: a compact region switcher in the filter bar.
 - Subtle motion elsewhere (Framer Motion): fades, layout transitions. Respect `prefers-reduced-motion`.
-- Label any fictional data or stock images as **"Sample data"**.
+- **No "Sample data" labels on cards, photos or pages (Edwin, 2026-12-17).** Fictional listings are disclosed once, in the footer ("Listings outside the UK are illustrative"), on the property page footnote and on Research; stock photos stay marked "illustrative".
 
 ---
 
@@ -219,7 +219,7 @@ confidential (bool), status (active|archived), isSample (bool)
 - Map countries to the 8 regions (UK separate from Europe).
 - Compute `yield = netIncome / price × 100` only where missing, and flag computed values.
 - Clean messy data (currencies, missing values, inconsistent names) and record the decisions for the technical note.
-- Fictional additions must be marked `isSample: true` and shown as "Sample data".
+- Fictional additions must be marked `isSample: true` (disclosed as illustrative in the footer, not labelled on each card).
 
 ---
 
