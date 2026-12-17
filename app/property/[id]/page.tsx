@@ -1,3 +1,4 @@
+import { CompareWithFavourites } from "@/components/property/compare-with-favourites";
 import Link from "next/link";
 import {
   CalendarClock,
@@ -306,7 +307,7 @@ function FullDetail({
           Information Memorandum
         </OutlineLink>
         <OutlineLink href="#location">Location map</OutlineLink>
-        {investor && <OutlineLink href="/favourites">Compare with favourites</OutlineLink>}
+        {investor && <CompareWithFavourites propertyId={p.id} className={OUTLINE} />}
       </div>
 
       {/* ── About the investment (full-width grey band): only when there is more than the summary above ── */}
@@ -385,12 +386,15 @@ function FullDetail({
   );
 }
 
+const OUTLINE =
+  "inline-flex h-11 min-w-[200px] items-center justify-center border border-crimson px-5 text-sm font-semibold text-crimson transition-colors hover:bg-crimson hover:text-white";
+
 function OutlineLink({ href, download, children }: { href: string; download?: boolean; children: React.ReactNode }) {
   return (
     <a
       href={href}
       download={download}
-      className="inline-flex h-11 min-w-[200px] items-center justify-center border border-crimson px-5 text-sm font-semibold text-crimson transition-colors hover:bg-crimson hover:text-white"
+      className={OUTLINE}
     >
       {children}
     </a>

@@ -64,6 +64,10 @@ export function useCompare() {
     ids,
     /** Adds or removes a deal; a fifth pick replaces the oldest (limit 4). */
     toggle: (id: string) => write(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(-COMPARE_MAX)),
+    /** Adds a deal if it isn't picked yet (limit 4: the oldest pick drops off). */
+    add: (id: string) => {
+      if (!ids.includes(id)) write([...ids, id].slice(-COMPARE_MAX));
+    },
     remove: (id: string) => write(ids.filter((x) => x !== id)),
     clear: () => write([]),
   };
