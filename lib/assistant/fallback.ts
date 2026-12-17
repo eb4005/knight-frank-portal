@@ -122,6 +122,8 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
     if (!regions.length) f.regions = [];
   }
   if (assets.length) f.assets = assets;
+  // Data centres are a type within Industrial & Logistics: search for them by name too.
+  if (/\bdata[\s-]*cent(er|re)s?\b/.test(t) && !city) f.q = "data centre";
   const countries = Object.entries(COUNTRY_ALIASES)
     .filter(([word]) => new RegExp(`\\b${word}\\b`).test(t))
     .map(([, name]) => name);
@@ -177,7 +179,7 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
     f.regions = [];
     f.assets = [];
     f.countries = [];
-  } else if (!followUp && !city) {
+  } else if (!followUp && !city && f.q !== "data centre") {
     f.q = "";
   }
 

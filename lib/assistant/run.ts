@@ -313,7 +313,7 @@ filters (omit a key to leave it unset). Return the COMPLETE filter set after thi
 - regions: array of ${REGIONS.map((r) => `"${r.id}"`).join(", ")}. UK is separate from Europe.
 - assets: array of ${ASSET_CLASSES.map((a) => `"${a.id}" (${a.label})`).join(", ")}. Logistics, warehouses and data centres are "industrial".
 - countries: array, only from: ${countries.join(", ")}.
-- q: free-text keywords ONLY for a property name, city, street or tenant (e.g. "Manchester"). Never put asset classes, regions or numbers here.
+- q: free-text keywords ONLY for a property name, city, street, tenant or a specific property type (e.g. "Manchester", "data centre", "care home"). Never put asset classes, regions or numbers here. For a specific type, also set its asset class ("data centres" → assets ["industrial"], q "data centre").
 - currency: one of ${["EUR", "GBP", "USD", "AED", "SAR", "SGD", "HKD", "JPY", "AUD"].join(", ")}. The currency the user's prices are in (€ → EUR, £ → GBP, $ → USD). Default ${d.ccy}.
 - minPrice, maxPrice: numbers in MILLIONS of that currency ("€150m" → 150, "AED 1.2bn" → 1200).
 - minYield, maxYield: percentages ("above 6.5%" → minYield 6.5).

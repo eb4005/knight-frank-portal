@@ -162,26 +162,41 @@ function hasDetailFilters(f: Filters, skip?: Facet) {
   );
 }
 
+/**
+ * Spellings that should find the same thing: "datacenters", "data center",
+ * "data-centre" and "Data centre" all become "datacentre"; US "center" → "centre".
+ */
+const SAME_WORD: [RegExp, string][] = [
+  [/\bdata[\s-]*cent(?:er|re)s?\b/g, "datacentre"],
+  [/\bcenters?\b/g, "centre"],
+];
+
+function normaliseText(s: string) {
+  let t = s.toLowerCase();
+  for (const [re, to] of SAME_WORD) t = t.replace(re, to);
+  return t;
+}
+
 function matchesText(p: Property, q: string) {
-  const haystack = [
-    p.name,
-    p.city,
-    p.country,
-    p.subType,
-    p.summary,
-    p.strategy,
-    p.address,
-    p.tenants,
-    regionLabel(p.region),
-    assetClassLabel(p.assetClass, true), // short label: the long one says "Data Centres" for every industrial asset
-  ]
-    .join(" ")
-    .toLowerCase();
-  return q
-    .toLowerCase()
+  const haystack = normaliseText(
+    [
+      p.name,
+      p.city,
+      p.country,
+      p.subType,
+      p.summary,
+      p.strategy,
+      p.address,
+      p.tenants,
+      regionLabel(p.region),
+      assetClassLabel(p.assetClass, true), // short label: the long one says "Data Centres" for every industrial asset
+    ].join(" "),
+  );
+  // Every word must appear; a plural also finds the singular ("hotels" → "hotel").
+  return normaliseText(q)
     .split(/\s+/)
     .filter(Boolean)
-    .every((word) => haystack.includes(word));
+    .every((word) => haystack.includes(word) || (word.length > 3 && word.endsWith("s") && haystack.includes(word.slice(0, -1))));
 }
 
 type Facet = "regions" | "assets" | "countries";
