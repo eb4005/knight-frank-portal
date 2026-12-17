@@ -12,6 +12,8 @@ export type AssistantRequest = {
   saved?: string[];
   /** The property page open in the browser, if any, for "this property" questions. */
   viewing?: string;
+  /** What the previous answer did, so "I said 2" repeats it with the new number. */
+  lastAction?: "search" | "compare";
 };
 
 /** A call or viewing request the assistant offers to send; the investor confirms it in the chat. */
@@ -36,4 +38,8 @@ export type AssistantResponse = {
   stay?: boolean;
   /** Offer to send a call or viewing request (shown with a "Send request" button). */
   proposal?: RequestProposal;
+  /** The filters behind this answer (a portal query string), so the next message builds on them. */
+  query?: string;
+  /** What this answer did: shown results or opened the compare view. */
+  action?: "search" | "compare";
 };

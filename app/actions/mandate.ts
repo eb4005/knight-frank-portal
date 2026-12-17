@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { parseMandate, saveMandate } from "@/lib/mandate";
+import { recordMandateChange } from "@/lib/mandate-history";
 
-export type MandateState = { ok?: boolean; error?: string } | undefined;
+export type MandateState = { ok?: boolean; unchanged?: boolean; error?: string } | undefined;
 
-/** Saves the investor's edited mandate (Overview → Edit). */
+/** Saves the investor's edited mandate (Overview → Edit) and records what changed. */
 export async function updateMandate(_prev: MandateState, form: FormData): Promise<MandateState> {
   const user = await requireUser(["investor"]);
   const mandate = parseMandate({
@@ -20,8 +21,15 @@ export async function updateMandate(_prev: MandateState, form: FormData): Promis
     strategy: user.mandate?.strategy,
   });
   if (!mandate) return { error: "Choose at least one region and one asset class." };
-  await saveMandate(user.id, mandate);
-  // Recommendations, match counts and "fits mandate" notes all change.
+  try {
+    // A save that changes nothing (or a repeated click) is not a new version.
+    const change = await recordMandateChange(user.id, user.id, user.mandate, mandate);
+    if (!change) return { ok: true, unchanged: true };
+    await saveMandate(user.id, mandate);
+  } catch {
+    return { error: "Your mandate couldn't be saved. Nothing was changed; please try again." };
+  }
+  // Matches, counts, badges, sorting and the advisor's view all read the saved mandate.
   revalidatePath("/", "layout");
   return { ok: true };
 }

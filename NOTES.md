@@ -255,3 +255,39 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
   - It lists matching properties, regions and asset classes, and Enter opens the top match. It no longer shows "Ask the assistant" rows or example questions.
   - Only when nothing matches does it offer one link, "Ask the assistant instead", which opens the chat window with the typed text.
   - Questions go through the red chat button. Before this, Enter in the finder always went to the chatbot, even for a property name.
+
+### Advisor round, phase 1: mandate matching, confidentiality, advisor sync (2026-12-18)
+- **Storage decision (Edwin):** no database. Everything stays in signed per-user cookies on one browser, because the demo runs on one computer. Cross-device sync is a production step (shared database), and the technical note says so.
+- **Bug:**
+  - The Overview "Mandate matches" cards came from a looser ranking (score ≥ 6/11, so region and sector alone qualified) than the count and "View all" (every criterion met).
+  - It also scored confidential deals on their hidden figures, so a locked teaser's presence could hint at its hidden size or yield.
+- **Fix:**
+  - The cards are now the same strict set as the count, "View all", the portal badge and the chatbot, ordered by match score then yield.
+  - Locked deals can't be verified before an NDA, so they are never included or ranked on hidden data.
+  - An honest empty state appears when nothing qualifies.
+  - The old `recommend()` was removed.
+  - Staff "Suggest next" uses the same strict test, minus deals the client has viewed.
+- **The advisor sees the investor's edited mandate** (it used to show the default from users.json).
+- **Mandate history** (`lib/mandate-history.ts`):
+  - Each meaningful save appends a version with the actor, a UTC time and each changed field's before and after value. Saves that change nothing aren't recorded.
+  - It is shown on the advisor's client page.
+  - Earlier edits are unknown and shown as such; nothing is inferred.
+- **Tests:** a new `phase1-test` (14 checks) covers before and after, reload, sign-in, badge, chatbot, the zero-match state, the history diff and access. The other 10 suites still pass.
+
+### 2026-12-18: Advisor workspace, phase 2 (meetings, dashboard, profiles, audit log)
+- **Storage:** no database (Edwin: one computer, one browser). Meetings sit in a signed cookie per investor (`kf_meet_<id>`, last 8); mandate history in `kf_mhist_<id>`. Production would move both to one shared database.
+- **Meetings:** investor requests a call/viewing (date, time, their time zone, duration, message; review step before sending). The advisor accepts, declines or proposes a new time; the investor accepts or declines a proposal; either side can cancel a confirmed meeting. Times are shown in the investor's zone and London. Server checks: only the parties can act, the slot must be at least 15 minutes ahead, the advisor's confirmed meetings must not overlap, and a stale screen is refused (version number). A callback enquiry without a time can be answered with "Propose a time".
+- **Advisor pages:** dashboard (featured request, 4 stat links, activity bars for views/saved/NDAs/enquiries over 7/30/90 days, Needs attention, investor directory), Investors, Meetings, Enquiries (with NDA register), Audit log (filters, 25 per page), investor profile tabs (overview, mandate with before/after history, favourites, activity, meetings, NDAs, enquiries). Analytics count only real recorded events, never the seeded "Sample" ones.
+- **Tests:** `phase2-test.mjs` 33/33 (full meeting workflow, duplicates, stale screen, clash, access, tabs, audit, 390px). All earlier suites green.
+
+### 2026-12-18: Meetings in the account menu, one "Speak to Knight Frank" window, notifications (phase 3)
+- **Edwin's changes:** investors open their meetings from the account menu ("My meetings", page `/meetings`, with a count when a proposal waits for them); the Overview keeps only the alert link. "Speak to Knight Frank" now has two tabs, *Send a message* and *Schedule a meeting*; the separate meeting button on the property page is gone.
+- **Notifications (bell in the header):** derived from real records only (meeting log entries by the other party, new enquiries, NDA signatures and investor mandate changes for staff; advisor meeting actions and enquiry follow-ups for investors). Your own actions and the built-in "Sample" history never notify. "Last read" is the only thing saved (signed cookie `kf_seen_<id>`); "Mark all as read" resets the count. An off-market deal is never named to an investor without an NDA.
+- **Tests:** `phase3-test.mjs` 25/25, `phase2-test.mjs` 37/37; all earlier suites green.
+
+### 2026-12-18: Chatbot corrections
+- **"Compare 2" compares 2.** The number asked for is read from the person's own words (`requestedCount` in `lib/assistant/fallback.ts`) and overrides the AI, which sometimes dropped it. The compare summary only mentions the deals actually compared; more than 4 gets a note.
+- **Corrections build on the last answer.** Each answer now returns the search behind it (`query`) and what it did (`action`); the chat sends both with the next message. "I said 2", "no, just two", "only 2" repeat that answer with the new number, without an AI call.
+- **Honest "couldn't understand".** If the built-in reader recognises nothing and a word search finds nothing, the assistant says so with examples instead of showing an empty portal. Deal names still search.
+- **Region spellings:** middleeast, mid east, M.E., KSA, Emirates, Oman/Bahrain/Kuwait, asia pac, far east, aus/oz, the states, north america. The AI's answer is checked against them too.
+- **Tests:** `chatfix-test.mjs` 17/17 (no AI calls used); all 13 other suites green.

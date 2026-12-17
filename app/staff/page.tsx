@@ -1,121 +1,154 @@
-import { ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
-import { PageBar } from "@/components/page-bar";
-import { PageIntro } from "@/components/page-intro";
-import {
-  ActivityFeed,
-  EnquiryList,
-  NdaRegister,
-  SectionTitle,
-  Stat,
-} from "@/components/staff/staff-ui";
+import { AdvisorRequestActions } from "@/components/meetings/meeting-forms";
+import { ActivityBars, AttentionList, InvestorTable, PANEL, StatLink } from "@/components/staff/dashboard-ui";
+import { Stat } from "@/components/staff/staff-ui";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
-import { timeAgo } from "@/lib/format";
+import { getCatalogue } from "@/lib/catalogue";
+import { shortDate } from "@/lib/format";
+import { meetingGroup } from "@/lib/meetings";
 import { getAllProperties } from "@/lib/properties";
 import { ROLE_LABEL } from "@/lib/roles";
-import { buildFeed, clientFiles, type ClientFile, propertyIndex } from "@/lib/staff-data";
-import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
-import { getCatalogue } from "@/lib/catalogue";
+import { clientFiles, earliestRecord, METRICS, type Metric, metricFor, needsAttention, parseRange, propertyIndex } from "@/lib/staff-data";
+import { ASSET_CLASS_IMAGE, assetClassLabel } from "@/lib/taxonomy";
+import { bothZones } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
-// Staff home (advisor + admin): what clients are doing, enquiries to answer,
-// NDAs to review. The admin also gets a platform summary and property management.
-export default async function StaffHome() {
+// Staff home (advisor + admin). A featured meeting request when one is waiting,
+// current totals, activity by investor over 7/30/90 days, what needs attention,
+// and the investor directory. Everything is worked out from recorded records
+// (the "Sample" examples are shown in feeds but never counted).
+export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
   const user = await requireUser(["advisor", "admin"]);
   const admin = user.role === "admin";
+  const sp = await searchParams;
+  const range = parseRange(sp.range);
+  const metric = (METRICS.some((m) => m.id === sp.metric) ? sp.metric : "views") as Metric;
+  const query = typeof sp.q === "string" ? sp.q : "";
   const [files, properties] = await Promise.all([clientFiles(user), propertyIndex()]);
 
-  const enquiries = files
-    .flatMap((f) => f.enquiries.map((e) => ({ ...e, client: f.client })))
-    // Open ones first, then newest.
-    .sort((a, b) => Number(!!a.handledAt) - Number(!!b.handledAt) || b.at.localeCompare(a.at));
-  const open = enquiries.filter((e) => !e.handledAt).length;
-  const ndas = files
-    .flatMap((f) => f.ndas.map((n) => ({ ...n, client: f.client })))
-    .sort((a, b) => Number(!!a.confirmedAt) - Number(!!b.confirmedAt) || b.signedAt.localeCompare(a.signedAt));
-  const toConfirm = ndas.filter((n) => !n.confirmedAt).length;
-  const views = files.reduce((s, f) => s + f.viewsThisWeek, 0);
+  const open = files.reduce((s, f) => s + metricFor(f, "enquiries", range), 0);
+  const toConfirm = files.reduce((s, f) => s + f.ndas.filter((n) => !n.confirmedAt).length, 0);
+  const views7 = files.reduce((s, f) => s + metricFor(f, "views", 7), 0);
+  const attention = needsAttention(files, properties);
+  const featured = files
+    .flatMap((f) => f.meetings.filter((m) => meetingGroup(m) === "pending").map((m) => ({ m, client: f.client })))
+    .sort((a, b) => a.m.createdAt.localeCompare(b.m.createdAt))[0];
+  const since = earliestRecord(files);
+  const first = user.name.split(" ")[0];
 
   return (
     <>
       <AppHeader user={user} />
-      <PageBar crumbs={[{ label: admin ? "Overview" : "Clients" }]} />
-      <main className="flex-1 bg-warm-2/40">
-        <div className="mx-auto w-full max-w-[1440px] px-5 py-12 md:px-8 xl:px-12">
-          <PageIntro
-            eyebrow={ROLE_LABEL[user.role]}
-            title={admin ? "Platform overview" : "Your clients"}
-            actions={
-              admin && (
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline" size="lg" className="px-4">
-                    <Link href="/staff/properties">Manage properties</Link>
-                  </Button>
-                  <Button asChild size="lg" className="px-4">
-                    <Link href="/staff/properties/new">
-                      <Plus /> Add property
-                    </Link>
-                  </Button>
-                </div>
-              )
-            }
-          >
-            What your clients are looking at, enquiries to answer and NDAs to review. Prototype: activity
-            comes from this browser (sign in as an investor, then as staff), plus a little history
-            marked &ldquo;Sample&rdquo;.
-          </PageIntro>
+      <main className="flex-1 bg-[#faf9f6]">
+        <div className="mx-auto w-full max-w-[1320px] px-5 pb-14 pt-10 md:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Knight Frank / {ROLE_LABEL[user.role]}</p>
+              <h1 className="mt-2 text-[36px] leading-tight text-ink md:text-[42px]">{admin ? "Platform overview" : `Welcome back, ${first}.`}</h1>
+            </div>
+            {admin ? (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="lg" className="px-4">
+                  <Link href="/staff/properties">Manage properties</Link>
+                </Button>
+                <Button asChild size="lg" className="px-4">
+                  <Link href="/staff/properties/new">
+                    <Plus /> Add property
+                  </Link>
+                </Button>
+              </div>
+            ) : (
+              <p className="text-[13px] text-muted-foreground">
+                {since ? `Recorded on this browser since ${shortDate(since)}` : "No activity recorded on this browser yet"}
+              </p>
+            )}
+          </div>
 
           {admin && <PlatformSummary />}
 
-          <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Clients" value={files.length} note={admin ? "All investors" : "Assigned to you"} />
-            <Stat label="Open enquiries" value={open} alert={open > 0} note={`${enquiries.length} in total`} />
-            <Stat label="NDAs to confirm" value={toConfirm} alert={toConfirm > 0} note={`${ndas.length} signed`} />
-            <Stat label="Deal views" value={views} note="Last 7 days" />
+          {/* ── Featured meeting request ── */}
+          {featured && (() => {
+            const p = featured.m.propertyId ? properties.get(featured.m.propertyId) : undefined;
+            const image = p ? (p.confidential ? ASSET_CLASS_IMAGE[p.assetClass] : p.images[0]) : undefined;
+            const title = p ? (p.confidential ? "Off-market opportunity" : p.name) : "General call";
+            return (
+              <section data-featured-meeting aria-label="Meeting request" className={cn(PANEL, "mt-8 grid overflow-hidden md:grid-cols-[minmax(0,560px)_1fr]")}>
+                <div className="relative min-h-[220px] bg-[#103b2e]">
+                  {image && <Image src={image} alt={p?.confidential ? `Illustrative ${assetClassLabel(p.assetClass, true)} image` : title} fill sizes="560px" className="object-cover" />}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                  <div className="absolute inset-x-6 bottom-6 text-white">
+                    {p && <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/80">{p.confidential ? assetClassLabel(p.assetClass, true) : `${p.city} / ${assetClassLabel(p.assetClass, true)}`}</p>}
+                    <p className="mt-1 font-heading text-[28px] leading-tight">{title}</p>
+                    {image && (
+                      <a href={image} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[13px] font-medium underline-offset-4 hover:underline">
+                        View photograph ↗<span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div className="p-6 md:p-7">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                      Meeting request · {featured.m.durationMin} min {featured.m.topic === "viewing" ? "viewing" : "call"}
+                    </p>
+                    <span className="rounded-[4px] bg-[#fbf1e6] px-2.5 py-1 text-[12px] text-[#8a5a1c]">Awaiting {first}</span>
+                  </div>
+                  <p className="mt-3 font-heading text-[26px] text-ink">{featured.client.name}</p>
+                  <p className="text-[13px] text-muted-foreground">{featured.client.organisation}</p>
+                  <p className="mt-3 text-[15px] font-medium tabular-nums text-ink">{bothZones(featured.m.start, featured.m.tz)}</p>
+                  {featured.m.log[0]?.message && <p className="mt-2 text-[14px] text-muted-foreground">&ldquo;{featured.m.log[0].message}&rdquo;</p>}
+                  <div className="mt-5">
+                    {user.role === "advisor" && user.id === featured.m.advisorId ? (
+                      <AdvisorRequestActions investorId={featured.client.id} id={featured.m.id} version={featured.m.version} firstName={featured.client.name.split(" ")[0]} />
+                    ) : (
+                      <p className="text-[13px] text-muted-foreground">Waiting for the assigned advisor.</p>
+                    )}
+                  </div>
+                  <Link href="/staff/meetings" className="mt-4 inline-block border-b border-crimson pb-0.5 text-[13px] text-ink">
+                    All meetings →
+                  </Link>
+                </div>
+              </section>
+            );
+          })()}
+
+          {/* ── Current totals ── */}
+          <section aria-label="Totals" className={cn(PANEL, "mt-6 grid grid-cols-2 divide-line max-lg:[&>*:nth-child(n+3)]:border-t lg:grid-cols-4 [&>*:not(:first-child)]:border-l")}>
+            <StatLink label={admin ? "Investors" : "Assigned investors"} value={files.length} note="View directory" href="/staff/investors" />
+            <StatLink label="Open enquiries" value={open} note="Awaiting follow-up" href="/staff/enquiries?status=open" alert />
+            <StatLink label="NDA confirmations" value={toConfirm} note="Pending review" href="/staff/enquiries#ndas" alert />
+            <StatLink label="Property views" value={views7} note="Last 7 days" href="/staff/audit?type=view&range=7" />
+          </section>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+            <div>
+              <ActivityBars files={files} metric={metric} range={range} />
+              <nav aria-label="Time range" className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+                Period:
+                {[7, 30, 90].map((r) => (
+                  <Link
+                    key={r}
+                    href={`/staff?${new URLSearchParams({ metric, range: String(r) })}`}
+                    scroll={false}
+                    aria-current={r === range ? "true" : undefined}
+                    className={cn("whitespace-nowrap rounded-[4px] px-2.5 py-1", r === range ? "bg-ink text-white" : "border border-line bg-white text-ink hover:border-ink")}
+                  >
+                    {r} days
+                  </Link>
+                ))}
+                <span className="basis-full sm:ml-1 sm:basis-auto">· Only records held on this browser; earlier history is unknown.</span>
+              </nav>
+            </div>
+            <AttentionList items={attention} />
           </div>
 
-          <div className="mt-12 grid gap-12 lg:grid-cols-3 lg:gap-10">
-            <div className="space-y-12 lg:col-span-2">
-              <section aria-labelledby="enquiries">
-                <SectionTitle aside={open ? `${open} open` : "All handled"}>
-                  <span id="enquiries">Enquiries</span>
-                </SectionTitle>
-                <EnquiryList
-                  enquiries={enquiries}
-                  properties={properties}
-                  empty="No enquiries yet. When a client uses “Speak to Knight Frank” on a property, it appears here."
-                />
-              </section>
-
-              <section aria-labelledby="activity">
-                <SectionTitle aside="Newest first">
-                  <span id="activity">Client activity</span>
-                </SectionTitle>
-                <ActivityFeed items={buildFeed(files, 20)} properties={properties} />
-              </section>
-            </div>
-
-            <div className="space-y-12">
-              <section aria-labelledby="clients">
-                <SectionTitle>
-                  <span id="clients">{admin ? "All investors" : "Assigned investors"}</span>
-                </SectionTitle>
-                <ul className="space-y-3">
-                  {files.map((f) => (
-                    <ClientCard key={f.client.id} file={f} />
-                  ))}
-                </ul>
-              </section>
-
-              <section aria-labelledby="ndas">
-                <SectionTitle aside={toConfirm ? `${toConfirm} to confirm` : undefined}>
-                  <span id="ndas">NDA register</span>
-                </SectionTitle>
-                <NdaRegister ndas={ndas} properties={properties} />
-              </section>
-            </div>
+          <div className="mt-6">
+            <InvestorTable files={files} query={query} action="/staff" />
           </div>
         </div>
       </main>
@@ -124,56 +157,12 @@ export default async function StaffHome() {
   );
 }
 
-function ClientCard({ file: f }: { file: ClientFile }) {
-  const m = f.client.mandate;
-  const open = f.enquiries.filter((e) => !e.handledAt).length;
-  return (
-    <li>
-      <Link
-        href={`/staff/clients/${f.client.id}`}
-        className="group block rounded-panel border border-line bg-white p-5 transition-colors hover:border-ink/30"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-medium text-ink group-hover:text-crimson">{f.client.name}</p>
-            <p className="text-xs text-muted-foreground">{f.client.organisation}</p>
-          </div>
-          <ChevronRight className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
-        </div>
-        {m && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {[...m.regions.map(regionLabel), ...m.assetClasses.map((a) => assetClassLabel(a, true))].join(" · ")}
-          </p>
-        )}
-        <dl className="mt-4 grid grid-cols-4 gap-2 border-t border-line pt-3 text-center">
-          <Mini label="Views" value={f.viewsThisWeek} />
-          <Mini label="Saved" value={f.saved.length} />
-          <Mini label="NDAs" value={f.ndas.length} />
-          <Mini label="Open" value={open} alert={open > 0} />
-        </dl>
-        <p className="mt-3 text-xs text-muted-foreground">
-          {f.lastActive ? `Last active ${timeAgo(f.lastActive)}` : "No activity yet"}
-        </p>
-      </Link>
-    </li>
-  );
-}
-
-function Mini({ label, value, alert }: { label: string; value: number; alert?: boolean }) {
-  return (
-    <div>
-      <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className={`font-heading text-xl tabular-nums ${alert ? "text-crimson" : "text-ink"}`}>{value}</dd>
-    </div>
-  );
-}
-
 /** Admin only: the state of the listings. */
 async function PlatformSummary() {
   const [all, { added }] = await Promise.all([getAllProperties(), getCatalogue()]);
   const live = all.filter((p) => p.status !== "archived");
   return (
-    <section aria-label="Listings" className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <section aria-label="Listings" className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Stat label="Live listings" value={live.length} note={`${live.filter((p) => p.status === "under-offer").length} under offer`} />
       <Stat label="Off-market" value={live.filter((p) => p.confidential).length} note="NDA required" />
       <Stat label="Added by admin" value={added.length} note="Through Add property" />

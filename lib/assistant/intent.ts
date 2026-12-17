@@ -33,7 +33,12 @@ export type AiFilters = {
   limit?: unknown;
 };
 
-export type Intent = { action: Action; filters: Filters };
+export type Intent = {
+  action: Action;
+  filters: Filters;
+  /** The built-in parser recognised nothing and fell back to searching the words as typed. */
+  keywordOnly?: boolean;
+};
 
 const asList = (v: unknown) => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).map(String);
 

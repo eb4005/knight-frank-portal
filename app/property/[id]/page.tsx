@@ -212,7 +212,7 @@ function FullDetail({
   return (
     <>
       <StickySummary title={p.name} price={formatPrice(p)}>
-        {investor && <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} variant="compact" />}
+        {investor && <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} variant="compact" meeting={advisor ? { advisorName: advisor.name, propertyId: p.id } : undefined} />}
       </StickySummary>
 
       {/* ── Photos (left) · title, price, facts and the advisor (right) ── */}
@@ -277,7 +277,7 @@ function FullDetail({
           {investor && user.mandate && <MandateFit p={p} m={user.mandate} />}
           {investor ? (
             <AdvisorCard advisor={advisor}>
-              <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} />
+              <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} meeting={advisor ? { advisorName: advisor.name, propertyId: p.id } : undefined} />
             </AdvisorCard>
           ) : (
             <div className="rounded-panel border border-line bg-warm-2 p-5 text-sm text-muted-foreground">
@@ -648,6 +648,7 @@ function LockedDetail({
                 propertyName="this off-market opportunity"
                 advisorName={advisor?.name}
                 variant="primary"
+                meeting={advisor ? { advisorName: advisor.name } : undefined}
               />
             </AdvisorCard>
           </aside>

@@ -109,3 +109,8 @@ export function timeAgo(iso: string, now = Date.now()) {
 export function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** "18 Dec 2026, 14:05 GMT": a timestamp with its time zone (London). */
+export function longDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London", timeZoneName: "short" });
+}

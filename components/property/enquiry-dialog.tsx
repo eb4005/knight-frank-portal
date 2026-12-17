@@ -1,7 +1,9 @@
 "use client";
 
-import { CheckCircle2, Loader2, MessageSquare } from "lucide-react";
-import { useActionState } from "react";
+import { CalendarClock, CheckCircle2, Loader2, MessageSquare } from "lucide-react";
+import { useActionState, useState } from "react";
+import { MeetingRequestForm } from "@/components/meetings/meeting-forms";
+import { cn } from "@/lib/utils";
 import type { EnquiryState } from "@/app/property/[id]/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,17 +28,22 @@ export function EnquiryDialog({
   propertyName,
   advisorName,
   variant = "primary",
+  meeting,
 }: {
   action: (prev: EnquiryState, form: FormData) => Promise<EnquiryState>;
   propertyName: string;
   advisorName?: string;
   /** "outline" is for dark backgrounds (the navy advisor card); "compact" for the sticky bar. */
   variant?: "primary" | "outline" | "compact";
+  /** When set, the window also offers "Schedule a meeting" (investor with an advisor, unlocked deal). */
+  meeting?: { advisorName: string; propertyId?: string };
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const [mode, setMode] = useState<"message" | "meeting">("message");
+  const [booked, setBooked] = useState(false);
 
   return (
-    <Dialog>
+    <Dialog onOpenChange={(o) => o && (setMode("message"), setBooked(false))}>
       <DialogTrigger asChild>
         {variant === "compact" ? (
           <Button className="h-10 px-4">
@@ -57,7 +64,16 @@ export function EnquiryDialog({
         )}
       </DialogTrigger>
       <DialogContent className="rounded-panel sm:max-w-md">
-        {state?.ok ? (
+        {booked && meeting ? (
+          <div data-meeting-sent className="flex flex-col items-center py-4 text-center">
+            <CalendarClock className="size-10 text-ink" />
+            <DialogTitle className="mt-4 font-heading text-xl text-ink">Meeting requested</DialogTitle>
+            <DialogDescription className="mt-2">
+              <strong className="text-foreground">{meeting.advisorName}</strong> will accept it or suggest another
+              time. You&rsquo;ll find it under My meetings.
+            </DialogDescription>
+          </div>
+        ) : state?.ok ? (
           <div className="flex flex-col items-center py-4 text-center">
             <CheckCircle2 className="size-10 text-ink" />
             <DialogTitle className="mt-4 font-heading text-xl text-ink">
@@ -88,6 +104,25 @@ export function EnquiryDialog({
                 {advisorName ? `Sent to ${advisorName}, your advisor.` : ""}
               </DialogDescription>
             </DialogHeader>
+            {meeting && (
+              <div role="tablist" aria-label="How to get in touch" className="grid grid-cols-2 rounded-lg bg-warm-2 p-1 text-sm">
+                {([["message", "Send a message", MessageSquare], ["meeting", "Schedule a meeting", CalendarClock]] as const).map(([id, text, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === id}
+                    onClick={() => setMode(id)}
+                    className={cn("flex items-center justify-center gap-1.5 rounded-md py-2", mode === id ? "bg-white font-medium text-ink shadow-sm" : "text-muted-foreground hover:text-ink")}
+                  >
+                    <Icon className="size-4" aria-hidden /> {text}
+                  </button>
+                ))}
+              </div>
+            )}
+            {meeting && mode === "meeting" ? (
+              <MeetingRequestForm advisorName={meeting.advisorName} propertyId={meeting.propertyId} onDone={() => setBooked(true)} />
+            ) : (
             <form action={formAction} className="space-y-4">
               <fieldset className="grid grid-cols-2 gap-2">
                 <legend className="mb-2 text-sm font-medium">What would you like to discuss?</legend>
@@ -126,6 +161,7 @@ export function EnquiryDialog({
                 Send enquiry
               </Button>
             </form>
+            )}
           </>
         )}
       </DialogContent>

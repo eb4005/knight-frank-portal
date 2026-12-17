@@ -11,10 +11,10 @@ import type { Action, Intent } from "./intent";
 const REGION_WORDS: [RegionId, RegExp][] = [
   ["uk", /\b(uk|u\.k\.|united kingdom|britain|british|england|scotland|wales)\b/],
   ["europe", /\b(europe|european|eu|continental|germany|france|spain|netherlands|poland|italy|portugal|ireland)\b/],
-  ["middle-east", /\b(middle east|mena|gulf|gcc|uae|dubai|abu dhabi|saudi|riyadh|qatar|doha)\b/],
-  ["asia", /\b(asia|asian|apac|singapore|japan|tokyo|hong kong|china|india|vietnam|indonesia)\b/],
-  ["australia", /\b(australia|australian|sydney|melbourne|brisbane)\b/],
-  ["usa", /\b(usa|u\.s\.a?\.?|united states|america|american|new york)\b/],
+  ["middle-east", /\b(middle[\s-]*east(ern)?|mid[\s-]*east|m\.e\.|mena|gulf|gcc|uae|u\.a\.e\.?|emirates|dubai|abu dhabi|saudi|ksa|riyadh|jeddah|qatar|doha|bahrain|kuwait|oman|muscat)(?![a-z])/],
+  ["asia", /\b(asia|asian|asia[\s-]*pac(ific)?|apac|far east|singapore|japan|tokyo|hong kong|china|india|vietnam|indonesia)\b/],
+  ["australia", /\b(australia|australian|aus|aussie|oz|anz|sydney|melbourne|brisbane|perth)\b/],
+  ["usa", /\b(usa|u\.s\.a?\.?|united states|the states|america|american|north america|new york)\b/],
   ["africa", /\b(africa|african|kenya|nairobi|nigeria|lagos|johannesburg)\b/],
   ["rest-of-world", /\b(rest of (the )?world|latin america|brazil|canada|mexico)\b/],
 ];
@@ -71,6 +71,49 @@ const NUMBER_WORDS: Record<string, number> = {
 };
 
 const found = <T,>(text: string, table: [T, RegExp][]) => table.filter(([, re]) => re.test(text)).map(([id]) => id);
+
+/** Regions named in free text ("middleeast", "mid east", "asia pac"). Also used to check the AI's answer. */
+export const regionsIn = (text: string) => found(text.toLowerCase(), REGION_WORDS);
+
+const COUNT = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)";
+const toCount = (w: string) => NUMBER_WORDS[w] ?? Number(w);
+
+/**
+ * How many deals the person asked for, read from their own words so the AI
+ * can't drop it: "compare 2", "the top three", "5 offices", "I said 2", "just two".
+ * A number that is a yield, price or size ("6%", "€50m", "2 bn") never counts.
+ */
+export function requestedCount(message: string): number | undefined {
+  const t = ` ${message.toLowerCase().replace(/\s+/g, " ").trim()} `;
+  const notAmount = "(?!\\s*(?:%|percent|m\\b|mn\\b|bn\\b|b\\b|k\\b|million|billion|thousand|sq|yrs?|years?|\\.\\d|,\\d))";
+  const patterns = [
+    `\\bcompare (?:the |my |only |just )?(?:top |best |first )?${COUNT}${notAmount}\\b`,
+    `\\b(?:top|first|best)\\s+${COUNT}${notAmount}\\b`,
+    `\\b(?:i said|i asked for|i wanted|i want|i meant|make it|only|just)\\s+(?:the )?${COUNT}${notAmount}\\b`,
+    `\\b${COUNT}\\s+(?:highest|cheapest|best|largest|biggest|most|top|newest|properties|property|assets|deals|opportunities|ones|investments|hotels|offices|options|of them|of these)\\b`,
+    `^ (?:no[,.!]? )?${COUNT}${notAmount}[ .!]*$`,
+  ];
+  for (const p of patterns) {
+    const m = t.match(new RegExp(p));
+    if (m) {
+      const n = toCount(m[1]);
+      if (n >= 1 && n <= 50) return n;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * "I said 2", "no, only two", "just 3 please", "2": a correction of the last
+ * answer's number, with nothing else asked. Repeats the last answer with it.
+ */
+export function isCountCorrection(message: string) {
+  const t = message.toLowerCase().replace(/\s+/g, " ").trim();
+  return (
+    requestedCount(t) != null &&
+    /^(no[,.!]?\s*|sorry[,.!]?\s*)?(i said|i asked for|i wanted|i meant|make it|only|just|i want)?\s*(the )?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)( (of them|of these|properties|deals|ones|please|not \w+))?[\s.!]*(please)?[\s.!]*$/.test(t)
+  );
+}
 
 /** "€50m", "AED 500 million", "1.2bn" → amounts in millions, with where they appear. */
 function amounts(text: string) {
@@ -166,15 +209,16 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   else if (/newest|latest|most recent/.test(t)) sort = "newest";
   if (sort) f.sort = sort;
 
-  const top = t.match(/\b(?:top|first|best|the)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:highest|cheapest|best|largest|biggest|most|top|newest|properties|assets|deals|opportunities|ones|investments|hotels|offices|options)\b/);
-  if (top) f.limit = NUMBER_WORDS[top[1]] ?? Number(top[1]);
+  const top = requestedCount(t);
+  if (top) f.limit = top;
   else if (!followUp) f.limit = undefined;
 
   // Nothing recognised at all: treat the message as a keyword search (a name, city or tenant).
   const recognised =
     city || regions.length || assets.length || countries.length || minYield || maxYield || money.length || sort || top ||
     /freehold|leasehold/.test(t);
-  if (action === "search" && !recognised) {
+  const keywordOnly = action === "search" && !recognised;
+  if (keywordOnly) {
     f.q = t.replace(/^(show|find|search|look for|any|do you have)( me)?\s*/, "").replace(/[?.!]+$/, "").slice(0, 60);
     f.regions = [];
     f.assets = [];
@@ -183,5 +227,5 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
     f.q = "";
   }
 
-  return { action, filters: f };
+  return { action, filters: f, keywordOnly };
 }

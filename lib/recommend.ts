@@ -50,19 +50,3 @@ export function mandateScore(p: Property, m: Mandate, teaserOnly = false) {
     : (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]);
   return keys.reduce((s, k) => s + (fit[k] ? WEIGHTS[k] : 0), 0);
 }
-
-/**
- * Rank opportunities for an investor. A transparent weighted score: region and
- * asset class matter most, then deal size, yield and tenure. Ties go to the
- * higher yield. In production this would also use viewing history, saved
- * properties and downloaded IMs.
- */
-export function recommend(properties: Property[], m: Mandate, limit = 4) {
-  return properties
-    .filter((p) => p.status === "active")
-    .map((p) => ({ p, score: mandateScore(p, m) }))
-    .filter(({ score }) => score >= 6) // must at least match region + asset class, or most criteria
-    .sort((a, b) => b.score - a.score || (b.p.yield ?? 0) - (a.p.yield ?? 0))
-    .slice(0, limit)
-    .map(({ p }) => p);
-}

@@ -23,6 +23,8 @@ type Msg = ChatTurn & {
   /** A call or viewing request offered by the assistant, and what the investor did with it. */
   proposal?: RequestProposal;
   requestState?: "sent" | "cancelled";
+  query?: string;
+  action?: "search" | "compare";
 };
 type State = { open: boolean; turns: Msg[] };
 
@@ -78,12 +80,11 @@ export function useAssistant(userId: string) {
     write(userId, { open: true, turns: [...before, { role: "user", text }] });
     setPending(true);
 
-    // Follow-ups refine what the portal is showing (or the last answer's results).
-    const lastPortal = [...before].reverse().find((t) => t.href?.startsWith("/portal"))?.href;
-    const current =
-      window.location.pathname === "/portal"
-        ? window.location.search
-        : (lastPortal?.split("?")[1] ?? "");
+    // Follow-ups refine what the portal is showing, or else the last answer's
+    // search (also when that answer opened the compare view).
+    const last = [...before].reverse().find((t) => t.role === "assistant" && !t.error && (t.query != null || t.href));
+    const lastQuery = last?.query ?? (last?.href?.startsWith("/portal") ? (last.href.split("?")[1] ?? "") : "");
+    const current = window.location.pathname === "/portal" ? window.location.search : lastQuery;
 
     let reply: Msg;
     try {
@@ -96,6 +97,7 @@ export function useAssistant(userId: string) {
           history: before.filter((t) => !t.error).map(({ role, text }) => ({ role, text })),
           saved: readShortlist(userId),
           viewing: /^\/property\/([a-z0-9-]+)\/?$/.exec(window.location.pathname)?.[1],
+          lastAction: last?.action,
         }),
       });
       const data = (await res.json()) as AssistantResponse & { error?: string };
@@ -108,6 +110,8 @@ export function useAssistant(userId: string) {
             source: data.source,
             stay: data.stay,
             proposal: data.proposal,
+            query: data.query,
+            action: data.action,
           }
         : { role: "assistant", text: data.error ?? "Something went wrong. Please try again.", error: true };
     } catch {

@@ -109,11 +109,14 @@ export function EnquiryList({
   properties,
   showClient = true,
   empty = "No enquiries.",
+  extra,
 }: {
   enquiries: EnquiryRow[];
   properties: Map<string, Property>;
   showClient?: boolean;
   empty?: string;
+  /** Extra controls under an enquiry (e.g. "Propose a time" for a callback). */
+  extra?: (e: EnquiryRow) => React.ReactNode;
 }) {
   if (!enquiries.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
@@ -121,7 +124,8 @@ export function EnquiryList({
       {enquiries.map((e) => (
         <li
           key={e.ref}
-          className={cn("rounded-panel border bg-white p-5", e.handledAt ? "border-line" : "border-crimson/40")}
+          id={e.ref}
+          className={cn("scroll-mt-24 rounded-panel border bg-white p-5", e.handledAt ? "border-line" : "border-crimson/40")}
           data-ref={e.ref}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -171,6 +175,7 @@ export function EnquiryList({
             </ul>
           )}
           {e.message && <p className="mt-3 text-sm leading-relaxed text-ink">&ldquo;{e.message}&rdquo;</p>}
+          {extra && <div className="mt-3">{extra(e)}</div>}
         </li>
       ))}
     </ul>

@@ -3,6 +3,10 @@ import { logout } from "@/app/login/actions";
 import { Logo } from "@/components/brand/logo";
 import { CommandBar } from "@/components/header/command-bar";
 import { AvatarMenu, MobileNav, NavLinks, type NavItem } from "@/components/header/nav-links";
+import { NotificationBell } from "@/components/header/notification-bell";
+import { getMeetings, meetingGroup } from "@/lib/meetings";
+import { getNotifications } from "@/lib/notifications";
+import { findUserById } from "@/lib/users";
 import { homeFor, ROLE_LABEL } from "@/lib/roles";
 import { buildSearchIndex } from "@/lib/search-index";
 import type { User } from "@/lib/types";
@@ -19,15 +23,22 @@ const NAV: Record<User["role"], NavItem[]> = {
     { href: "/research", label: "Research" },
   ],
   advisor: [
-    { href: "/staff", label: "Clients" },
+    { href: "/staff", label: "Overview" },
+    { href: "/staff/investors", label: "Investors" },
+    { href: "/staff/meetings", label: "Meetings" },
+    { href: "/staff/enquiries", label: "Enquiries" },
+    { href: "/staff/audit", label: "Audit log" },
     { href: "/portal", label: "Opportunities" },
     { href: "/research", label: "Research" },
   ],
   admin: [
     { href: "/staff", label: "Overview" },
+    { href: "/staff/investors", label: "Investors" },
+    { href: "/staff/meetings", label: "Meetings" },
+    { href: "/staff/enquiries", label: "Enquiries" },
+    { href: "/staff/audit", label: "Audit log" },
     { href: "/staff/properties", label: "Properties" },
     { href: "/portal", label: "Opportunities" },
-    { href: "/research", label: "Research" },
   ],
 };
 
@@ -40,6 +51,12 @@ export async function AppHeader({ user }: { user: User }) {
   const items = NAV[user.role];
   const investor = user.role === "investor";
   const detail = investor ? user.organisation : ROLE_LABEL[user.role];
+  // Investors reach their meetings from the account menu; the count is proposals waiting for their answer.
+  const account = investor
+    ? [{ href: "/meetings", label: "My meetings", count: (await getMeetings(user.id)).filter((m) => meetingGroup(m) === "awaiting-investor").length }]
+    : [];
+  const advisorName = investor && user.advisorId ? findUserById(user.advisorId)?.name : undefined;
+  const notes = await getNotifications(user, advisorName);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white">
@@ -50,8 +67,9 @@ export async function AppHeader({ user }: { user: User }) {
           <div className="md:w-[280px] xl:w-[360px]">
             <CommandBar items={await buildSearchIndex(user)} userId={user.id} investor={investor} />
           </div>
-          <AvatarMenu initials={initials} name={user.name} detail={detail} logout={logout} />
-          <MobileNav items={items} userId={user.id} showCount={investor} logout={logout} />
+          <NotificationBell items={notes.items} unread={notes.unread} />
+          <AvatarMenu initials={initials} name={user.name} detail={detail} logout={logout} links={account} />
+          <MobileNav items={items} userId={user.id} showCount={investor} logout={logout} links={account} />
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Menu } from "lucide-react";
+import { CalendarClock, LogOut, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
@@ -16,7 +16,8 @@ function isActive(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
   if (href === "/portal") return pathname.startsWith("/portal") || pathname.startsWith("/property");
   // Staff home covers the client pages; property management has its own item.
-  if (href === "/staff") return pathname === "/staff" || pathname.startsWith("/staff/clients");
+  if (href === "/staff") return pathname === "/staff";
+  if (href === "/staff/investors") return pathname.startsWith("/staff/investors") || pathname.startsWith("/staff/clients");
   if (href === "/favourites") return pathname.startsWith("/favourites") || pathname.startsWith("/compare");
   return pathname.startsWith(href);
 }
@@ -59,11 +60,13 @@ export function MobileNav({
   userId,
   showCount,
   logout,
+  links = [],
 }: {
   items: NavItem[];
   userId: string;
   showCount: boolean;
   logout: () => Promise<void>;
+  links?: AccountLink[];
 }) {
   const pathname = usePathname();
   const label = useLabel(userId, showCount);
@@ -95,6 +98,12 @@ export function MobileNav({
               </Link>
             );
           })}
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center gap-2 border-l-2 border-transparent px-6 py-3 text-sm text-muted-foreground">
+              {l.label}
+              <Count n={l.count} />
+            </Link>
+          ))}
         </nav>
         <form action={logout} onSubmit={clearChats} className="mt-auto border-t p-4">
           <button type="submit" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-ink">
@@ -106,23 +115,39 @@ export function MobileNav({
   );
 }
 
-/** Avatar with a small menu: who you are, and sign out. */
+export type AccountLink = { href: string; label: string; count?: number };
+
+/** A small crimson count, shown only when something is waiting. */
+function Count({ n }: { n?: number }) {
+  if (!n) return null;
+  return (
+    <span data-account-count className="ml-auto rounded-full bg-crimson px-1.5 text-[11px] font-semibold leading-[18px] text-white">
+      {n}
+      <span className="sr-only"> waiting for your answer</span>
+    </span>
+  );
+}
+
+/** Avatar with a small menu: who you are, the investor's own pages, and sign out. */
 export function AvatarMenu({
   initials,
   name,
   detail,
   logout,
+  links = [],
 }: {
   initials: string;
   name: string;
   detail: string;
   logout: () => Promise<void>;
+  links?: AccountLink[];
 }) {
+  const waiting = links.reduce((t, l) => t + (l.count ?? 0), 0);
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-ink"
-        aria-label={`Account: ${name}`}
+        className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-ink"
+        aria-label={`Account: ${name}${waiting ? `, ${waiting} waiting` : ""}`}
       >
         {initials}
       </DropdownMenu.Trigger>
@@ -137,6 +162,15 @@ export function AvatarMenu({
             <p className="text-xs text-muted-foreground">{detail}</p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          {links.map((l) => (
+            <DropdownMenu.Item key={l.href} asChild>
+              <Link href={l.href} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none data-[highlighted]:bg-warm-2">
+                <CalendarClock className="size-4" aria-hidden /> {l.label}
+                <Count n={l.count} />
+              </Link>
+            </DropdownMenu.Item>
+          ))}
+          {links.length > 0 && <DropdownMenu.Separator className="my-1 h-px bg-line" />}
           <form action={logout} onSubmit={clearChats}>
             {/* Keep the menu open on select: closing it would unmount this form
                 before the browser submits it. The logout redirect leaves the page. */}

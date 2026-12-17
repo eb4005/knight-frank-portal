@@ -14,11 +14,12 @@ import { listingId, type Listing } from "@/lib/filters";
 import { toListings } from "@/lib/listings";
 import { getNdas } from "@/lib/nda";
 import { getProperties } from "@/lib/properties";
-import { mandateQuery, recommend } from "@/lib/recommend";
+import { mandateQuery } from "@/lib/recommend";
 import { regionImage } from "@/lib/region-images";
 import { assetClassLabel, REGIONS, regionLabel, type AssetClassId } from "@/lib/taxonomy";
 import type { Mandate, Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
+import { getMeetings, meetingGroup } from "@/lib/meetings";
 
 // Investor Overview ("Panorama" design): greeting and mandate, the panoramic
 // market directory with an asset-class menu, then recommendations (Immersive
@@ -36,7 +37,11 @@ export default async function Overview() {
     !!m && m.regions.includes(region) && m.assetClasses.includes(asset);
   const matches = listings.filter((l): l is Extract<Listing, { locked: false }> => !l.locked && l.fits);
   const offMarket = listings.filter((l) => l.locked && inScope(l.teaser.region, l.teaser.assetClass));
-  const recommended = m ? toListings(recommend(properties, m, 4), user, ndas) : [];
+  // "Mandate matches": only deals verified to meet every criterion (the same
+  // test as the count and "View all"). Locked deals can't be verified before the
+  // NDA, so they are never included or ranked on hidden figures. The score only
+  // orders the eligible deals.
+  const recommended = [...matches].sort((a, b) => b.match - a.match || (b.property.yield ?? 0) - (a.property.yield ?? 0)).slice(0, 4);
 
   // Per market and asset class, the deals this investor sees in the portal (locked teasers included).
   const markets: Market[] = REGIONS.map((r) => {
@@ -65,6 +70,8 @@ export default async function Overview() {
   );
 
   const first = user.name.split(" ")[0];
+  // A proposal waiting for this investor's answer gets a link to My meetings.
+  const awaitingMe = (await getMeetings(user.id)).filter((x) => meetingGroup(x) === "awaiting-investor").length;
   const matchesHref = m ? mandateHref(m) : "/portal";
 
   return (
@@ -90,6 +97,11 @@ export default async function Overview() {
                   `, plus ${offMarket.length} off-market ${offMarket.length === 1 ? "deal" : "deals"} in your sectors awaiting NDA`}
                 .
               </p>
+              {awaitingMe > 0 && advisor && (
+                <Link href="/meetings" data-meeting-alert className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-crimson underline-offset-4 hover:underline">
+                  {advisor.name.split(" ")[0]} proposed a new meeting time: please review <ArrowRight aria-hidden className="size-3.5" />
+                </Link>
+              )}
             </div>
             <Link
               href={matchesHref}
@@ -109,13 +121,22 @@ export default async function Overview() {
         </div>
 
         {/* ── Mandate matches ── */}
-        {recommended.length > 0 && (
+        {m && (
           <section className="mx-auto max-w-[1440px] px-5 pt-14 md:px-8 xl:px-12">
             <SectionHead eyebrow="Matched to your mandate" title="Mandate matches">
               <Link href={matchesHref} className="border-b border-crimson pb-0.5 text-sm font-medium text-ink">
                 View all matches
               </Link>
             </SectionHead>
+            {recommended.length === 0 && (
+              <p data-no-matches className="rounded-[6px] border border-line bg-[#faf9f6] px-5 py-6 text-sm text-muted-foreground">
+                No open opportunity meets every part of your mandate right now. Edit your mandate above, or{" "}
+                <Link href="/portal" className="font-medium text-crimson underline-offset-4 hover:underline">
+                  browse all opportunities
+                </Link>
+                .
+              </p>
+            )}
             <div data-overview-recommendations className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
               {recommended.map((l, i) => (
                 <div key={listingId(l)} data-kf-reveal className="flex min-w-0 flex-col [&>article]:flex-1">

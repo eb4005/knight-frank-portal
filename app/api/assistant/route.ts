@@ -47,8 +47,9 @@ export async function POST(request: Request) {
   const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,80}$/.test(v);
   const saved = Array.isArray(body.saved) ? [...new Set(body.saved.filter(isId))].slice(0, 30) : [];
   const viewing = isId(body.viewing) ? body.viewing : undefined;
+  const lastAction = body.lastAction === "compare" ? "compare" : body.lastAction === "search" ? "search" : undefined;
 
   const listings = toListings(await getProperties(), user, await getNdas(user));
-  const result = await runAssistant({ message, current, history, saved, viewing }, user, listings, filterDefaultsFor(user));
+  const result = await runAssistant({ message, current, history, saved, viewing, lastAction }, user, listings, filterDefaultsFor(user));
   return NextResponse.json(result);
 }

@@ -19,7 +19,7 @@ import { findUserById } from "@/lib/users";
 import { getEnquiries } from "@/lib/activity";
 import { getStaffReview } from "@/lib/staff-review";
 import { timeAgo } from "@/lib/format";
-import { parseMessage } from "./fallback";
+import { isCountCorrection, parseMessage, regionsIn, requestedCount } from "./fallback";
 import { toAction, toFilters, type Intent } from "./intent";
 import { aiConfigured, chat, type LlmMessage } from "./llm";
 import type { AssistantRequest, AssistantResponse, RequestProposal } from "./types";
@@ -55,6 +55,7 @@ export async function runAssistant(
     req.current,
     req.saved,
     req.viewing,
+    req.lastAction,
   ]);
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
@@ -89,7 +90,13 @@ async function answer(
   const byMandate = mandate ? mandateSearch(req, mandate, d) : null;
   let source: AssistantResponse["source"] = "fallback";
   let intent: Intent | null = byMandate ? { action: "search", filters: byMandate } : null;
-  if (byMandate) {
+  // "I said 2", "no, just two": repeat the last answer (a search or a compare)
+  // on the same filters with the new number. No AI needed, so it can't drift.
+  const asked = requestedCount(req.message);
+  if (!byMandate && asked && req.history.length && isCountCorrection(req.message)) {
+    intent = { action: req.lastAction ?? "search", filters: { ...prev, limit: asked } };
+    source = "app";
+  } else if (byMandate) {
     if (aiConfigured()) source = "ai";
   } else if (aiConfigured()) {
     intent = await understand(req, prev, d, countries);
@@ -100,6 +107,11 @@ async function answer(
   intent ??= parseMessage(req.message, prev, d, cities);
   if (intent.action === "contact") return contactReply(req, user, listings);
   if (intent.action === "other") return outOfScope(user, source);
+  // The person's own words win over the AI on two things it has got wrong:
+  // how many deals ("compare 2") and a region typed loosely ("middleeast").
+  if (asked && (intent.action === "search" || intent.action === "compare")) intent.filters.limit = asked;
+  const named = regionsIn(req.message);
+  if (source === "ai" && named.length && !intent.filters.regions.length) intent.filters.regions = named;
 
   // 2. Search (same code as the portal)
   const f = intent.filters;
@@ -111,13 +123,31 @@ async function answer(
   const lockedInResults = f.q ? 0 : results.length - open.length;
   const portalHref = `/portal${toQuery(f, d) ? `?${toQuery(f, d)}` : ""}`;
 
+  // The built-in reader understood nothing, and searching the words as typed
+  // found nothing: say so honestly rather than show an empty portal.
+  if (intent.keywordOnly && results.length === 0) {
+    return {
+      source,
+      stay: true,
+      reply:
+        "Sorry, I couldn't work out what you're looking for. Try naming a region, asset class, yield or price, " +
+        'for example "logistics in Europe above 6%", "hotels in the Middle East under AED 500m" or "compare the top 2 offices in the UK".',
+    };
+  }
+
   let href = portalHref;
   let note = "";
+  let compared = 0;
   if (intent.action === "compare") {
-    const ids = open.slice(0, MAX_COMPARE).map((l) => l.property.id);
+    const ids = open.slice(0, Math.min(f.limit ?? MAX_COMPARE, MAX_COMPARE)).map((l) => l.property.id);
     if (user.role !== "investor") note = "Side-by-side comparison is part of the investor view, so the results are shown in the portal instead.";
+    else if (f.limit === 1) note = "Comparing needs at least two deals, so the top one is shown in the portal instead.";
     else if (ids.length < 2) note = "There are fewer than two open deals to compare, so the results are shown in the portal instead.";
-    else href = `/compare?ids=${ids.join(",")}`;
+    else {
+      href = `/compare?ids=${ids.join(",")}`;
+      compared = ids.length;
+      if (f.limit && f.limit > MAX_COMPARE) note = `The compare view shows up to ${MAX_COMPARE} deals at once, so these are the first ${MAX_COMPARE}.`;
+    }
   }
 
   const facts = {
@@ -130,8 +160,9 @@ async function answer(
     mandateFits: user.role === "investor" && user.mandate ? open.filter((l) => l.fits).length || null : null,
     opening: href.startsWith("/compare") ? "compare view" : "portal results",
     note,
+    // When comparing, only the deals actually compared, so the summary can't mention a third.
     rows: open
-      .slice(0, intent.action === "answer" ? 10 : 6)
+      .slice(0, compared || (intent.action === "answer" ? 10 : 6))
       .map((l) => row(l.property, l.fits, intent.action === "answer")),
   };
 
@@ -147,7 +178,7 @@ async function answer(
   }
   reply ??= templateReply(intent.action, facts, source === "fallback" && aiConfigured());
 
-  return { reply, href, count: results.length, source };
+  return { reply, href, count: results.length, source, query: toQuery(f, d), action: compared ? "compare" : "search" };
 }
 
 // ─── Calls, meetings and anything outside the listings ──────────────────────
@@ -318,7 +349,7 @@ async function answerAbout(scope: Scope, req: AssistantRequest, user: User, list
 
   const href =
     /\bcompare\b/.test(req.message.toLowerCase()) && open.length >= 2 && user.role === "investor"
-      ? `/compare?ids=${open.slice(0, MAX_COMPARE).map((l) => l.property.id).join(",")}`
+      ? `/compare?ids=${open.slice(0, Math.max(2, Math.min(requestedCount(req.message) ?? MAX_COMPARE, MAX_COMPARE))).map((l) => l.property.id).join(",")}`
       : scope.kind === "saved"
         ? "/favourites"
         : undefined;
