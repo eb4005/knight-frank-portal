@@ -34,8 +34,15 @@ function provider(): Provider | null {
 
 export const aiConfigured = () => provider() !== null;
 
+// When a model's daily allowance runs out, skip it for a while instead of
+// asking again on every question. (Per server instance.)
+const resting = new Map<string, number>();
+const REST_MS = 30 * 60_000;
+
 /**
  * One chat request. `json: true` asks for a single JSON object back.
+ * If the reply model ("smart") is out of quota or fails, the smaller model
+ * writes the reply instead, so answers keep coming from the AI.
  * Returns null on any failure (no key, network, rate limit, timeout), and the
  * caller falls back to the built-in parser. Never throws.
  */
@@ -45,7 +52,21 @@ export async function chat(
 ) {
   const p = provider();
   if (!p) return null;
-  const model = p.models[opts.job];
+  const models = [...new Set([p.models[opts.job], p.models.fast])];
+  for (const model of models) {
+    if ((resting.get(model) ?? 0) > Date.now()) continue;
+    const text = await request(p, model, messages, opts);
+    if (text) return text;
+  }
+  return null;
+}
+
+async function request(
+  p: Provider,
+  model: string,
+  messages: LlmMessage[],
+  opts: { job: Job; json?: boolean; maxTokens?: number; effort?: "low" | "medium" },
+) {
   try {
     const res = await fetch(p.url, {
       method: "POST",
@@ -62,7 +83,9 @@ export async function chat(
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
-      console.error(`[assistant] ${p.name} ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const body = (await res.text()).slice(0, 300);
+      console.error(`[assistant] ${p.name} ${model} ${res.status}: ${body}`);
+      if (res.status === 429 && /per day/i.test(body)) resting.set(model, Date.now() + REST_MS);
       return null;
     }
     const data = (await res.json()) as {

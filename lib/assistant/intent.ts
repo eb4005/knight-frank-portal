@@ -12,7 +12,8 @@ import type { Currency } from "@/lib/types";
 // Both the AI and the built-in parser produce an Intent; the app then runs the
 // same filter code as the portal. The AI never searches or invents listings.
 
-export type Action = "search" | "compare" | "answer";
+/** "contact": wants a call, meeting or the advisor. "other": not about the listings at all. */
+export type Action = "search" | "compare" | "answer" | "contact" | "other";
 
 /** The filters as the AI writes them: loose JSON that is checked before use. */
 export type AiFilters = {
@@ -95,5 +96,5 @@ export function toFilters(ai: AiFilters, d: FilterDefaults, knownCountries: stri
 }
 
 export function toAction(v: unknown): Action {
-  return v === "compare" || v === "answer" ? v : "search";
+  return v === "compare" || v === "answer" || v === "contact" || v === "other" ? v : "search";
 }

@@ -15,6 +15,7 @@ import { formatIncome, formatMoney, formatPrice, formatSize, formatYieldOf, pric
 import { ASSET_CLASSES, REGIONS, assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import { mandateFit } from "@/lib/recommend";
 import type { Mandate, Property, User } from "@/lib/types";
+import { findUserById } from "@/lib/users";
 import { parseMessage } from "./fallback";
 import { toAction, toFilters, type Intent } from "./intent";
 import { aiConfigured, chat, type LlmMessage } from "./llm";
@@ -70,6 +71,9 @@ async function answer(
 ): Promise<AssistantResponse> {
   // "Why should I choose my saved deal?", "Is this one freehold?": about the
   // investor's own deals, not a new search.
+  const quick = smallTalk(req, user);
+  if (quick) return quick;
+  if (wantsContact(req)) return contactReply(req, user);
   const scope = personalScope(req);
   if (scope) return answerAbout(scope, req, user, listings);
 
@@ -85,6 +89,8 @@ async function answer(
   }
   const cities = [...new Set(listings.flatMap((l) => (l.locked ? [] : [l.property.city])))];
   intent ??= parseMessage(req.message, prev, d, cities);
+  if (intent.action === "contact") return contactReply(req, user);
+  if (intent.action === "other") return outOfScope(user, source);
 
   // 2. Search (same code as the portal)
   const f = intent.filters;
@@ -122,13 +128,84 @@ async function answer(
   // 3. Reply
   let reply: string | null = null;
   if (source === "ai") {
-    reply = await respond(req, intent.action, { ...facts, note: "" });
+    // Off-market deals are described by the app, not the AI: it could guess a
+    // detail (a country, a yield) that is confidential.
+    reply = await respond(req, intent.action, { ...facts, note: "", lockedInResults: 0, lockedHiddenByDetailFilters: 0 });
+    const offMarket = offMarketLine(facts.lockedInResults + facts.lockedHiddenByDetailFilters, f);
     // Notices the user must see are added by the app, not left to the AI's wording.
-    if (reply && note) reply = `${reply}\n\n${note}`;
+    if (reply) reply = [reply, offMarket, note].filter(Boolean).join("\n\n");
   }
   reply ??= templateReply(intent.action, facts, source === "fallback" && aiConfigured());
 
   return { reply, href, count: results.length, source };
+}
+
+// ─── Calls, meetings and anything outside the listings ──────────────────────
+// The assistant can't book calls or see diaries, so these get a fixed, honest
+// reply instead of an AI answer that might promise something.
+
+const CONTACT_WORDS =
+  /\b(advis[oe]rs?|call me|a call|the call|my call|phone|ring me|meeting|appointment|viewing|visit|schedul\w*|book(ed|ing)? (a|the|my|in)|speak (to|with)|talk (to|with)|get in touch|contact)\b/;
+const TIME_WORDS =
+  /\b(today|tomorrow|tonight|this (morning|afternoon|evening)|next week|monday|tuesday|wednesday|thursday|friday|\d{1,2}([:.]\d{2}| \d{2})\s*(am|pm)?|\d{1,2}\s*(am|pm))\b/;
+const GREETING = /^(hi|hello|hey|good (morning|afternoon|evening)|hiya)\b[\s!.,]*$/;
+const THANKS = /^(thanks?|thank you|cheers|great|perfect|ok(ay)?|nothing)\b[\w\s!.,]{0,20}$/;
+const HOW_TO = '"Speak to Knight Frank"';
+
+function wantsContact(req: AssistantRequest) {
+  const t = req.message.toLowerCase();
+  if (CONTACT_WORDS.test(t)) return true;
+  // "Today at 14:50 works for me" right after a reply about calls.
+  const last = [...req.history].reverse().find((h) => h.role === "assistant");
+  return !!last?.text.includes(HOW_TO) && TIME_WORDS.test(t);
+}
+
+function advisorOf(user: User) {
+  const a = user.role === "investor" && user.advisorId ? findUserById(user.advisorId) : null;
+  return a ? { name: a.name, first: a.name.split(" ")[0], text: `${a.name}, ${a.title}${a.phone ? ` (${a.phone})` : ""}` } : null;
+}
+
+function contactReply(req: AssistantRequest, user: User): AssistantResponse {
+  const a = advisorOf(user);
+  const base = { source: "fallback" as const, stay: true };
+  if (!a) return { ...base, reply: "I can't book calls or meetings. Client contact details and enquiries are in the staff area." };
+
+  const t = req.message.toLowerCase();
+  const topic = /\b(viewing|visit|tour)\b/.test(t) ? "Arrange a viewing" : "Call with the deal team";
+  const where = req.viewing ? `Use ${HOW_TO} on this page` : `Open the property and use ${HOW_TO}`;
+  const how = `${where}, tick "${topic}" and add your preferred time. ${a.first} gets it straight away and will confirm with you.`;
+  const href = req.viewing ? undefined : "/shortlist";
+
+  if (/\b(scheduled|booked|confirmed|arranged)\b/.test(t)) {
+    return { ...base, href, reply: `No, nothing has been booked: I can't book calls or see diaries, so a time mentioned in this chat doesn't reach anyone.\n\n${how}` };
+  }
+  if (/\bwho\b/.test(t) && /\badvis[oe]r\b/.test(t)) {
+    return { ...base, href, reply: `Your advisor is ${a.text}.\n\nTo arrange a call: ${how.charAt(0).toLowerCase()}${how.slice(1)}` };
+  }
+  if (TIME_WORDS.test(t) && !CONTACT_WORDS.test(t)) {
+    return { ...base, href, reply: `I can't book that time myself, so please send it to ${a.first}: ${how.charAt(0).toLowerCase()}${how.slice(1)}` };
+  }
+  return { ...base, href, reply: `Your advisor is ${a.text}. I can't book calls or viewings myself.\n\n${how}` };
+}
+
+/** Greetings, thanks, and anything that isn't about the listings. */
+function smallTalk(req: AssistantRequest, user: User): AssistantResponse | null {
+  const t = req.message.toLowerCase().trim();
+  const first = user.name.split(" ")[0];
+  if (GREETING.test(t)) {
+    return { reply: `Hello ${first}. I can find, compare and explain Knight Frank's listings. Try "logistics in Europe above 6%" or "compare my saved deals".`, source: "fallback", stay: true };
+  }
+  if (THANKS.test(t)) return { reply: "You're welcome. Ask me anything else about the listings.", source: "fallback", stay: true };
+  return null;
+}
+
+function outOfScope(user: User, source: AssistantResponse["source"]): AssistantResponse {
+  const a = advisorOf(user);
+  return {
+    reply: `I can only help with Knight Frank's listings: finding deals, comparing them and answering questions about them.${a ? ` For anything else, ${a.text} is happy to help.` : ""}`,
+    source,
+    stay: true,
+  };
 }
 
 // ─── Questions about the shortlist or the open property ─────────────────────
@@ -229,7 +306,7 @@ DATA lists ${facts.about}. Answer their message using ONLY DATA.
 Rules:
 - Never invent properties, figures, tenants or facts. Copy figures exactly as written in DATA, with no added spaces ("€92m", "6.80%").
 - When asked why to choose a deal or whether it is good: give the case from its figures and highlights, and say how it fits your mandate. "mandateCheck" lists only the criteria you set; true means met. If one is not met, say which. Do not mention criteria that aren't listed, and never write the words mandateCheck, fitsMandate or DATA.
-- Be balanced: if DATA shows a real point to weigh (leasehold tenure, a WAULT under 5 years, a mandate criterion not met, or a key figure not stated), mention it in one line. If there is none, don't invent one; a long WAULT is a strength, not a risk. Do not tell them to buy; end by offering their Knight Frank advisor for next steps, in a few words.
+- Be balanced: if DATA shows a real point to weigh (leasehold tenure, a WAULT under 5 years, a mandate criterion not met, or a key figure not stated), mention it in one line. If there is none, don't invent one; a long WAULT is a strength, not a risk. Do not tell them to buy; end by saying their Knight Frank advisor can help with next steps, in a few words. You cannot book calls or contact anyone yourself: never offer to.
 ${several ? "- Several deals: one line per deal, each starting with its name, then one line on the main trade-off between them." : "- One deal: start with its name, then two or three short lines."}
 - A yield with basis "gross (calculated)" is a gross yield; say so. Otherwise just call it the yield.
 ${facts.confidentialSavedNotShown ? `- Mention that ${facts.confidentialSavedNotShown} saved deal(s) are confidential and need an NDA before they can be discussed.
@@ -242,11 +319,17 @@ ${facts.confidentialSavedNotShown ? `- Mention that ${facts.confidentialSavedNot
     ],
     { job: "smart", maxTokens: 1000, effort: "low" },
   );
-  // Tidy what the model sometimes adds anyway: bold markers and "€92 m".
+  return tidy(text);
+}
+
+/** Tidies what the model sometimes adds despite the rules: bold markers and "€92 m". */
+function tidy(text: string | null) {
   if (!text) return null;
   return text
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/(\d) (m|bn)\b/g, "$1$2")
+    .replace(/(\d) %/g, "$1%")
+    .replace(/\bWALT\b|\bWault\b/g, "WAULT")
     .trim();
 }
 
@@ -302,18 +385,20 @@ async function understand(
 ): Promise<Intent | null> {
   const system = `You turn an investor's message into search filters for Knight Frank's commercial property portal.
 Reply with ONE JSON object and nothing else:
-{"action": "search" | "compare" | "answer", "filters": { ... }}
+{"action": "search" | "compare" | "answer" | "contact" | "other", "filters": { ... }}
 
 action:
 - "search": find or refine listings (the default).
 - "compare": the user wants to compare deals ("compare them", "compare the top 3 ...").
 - "answer": a question about the current results ("why is this yield higher?", "which is cheapest?"). Keep the current filters unless the question changes them.
+- "contact": the user wants to speak to someone, arrange a call or meeting, gives a time for one, or asks whether one is booked.
+- "other": anything that isn't about the property listings (greetings, small talk, general knowledge, account questions). Filters don't matter for "contact" or "other".
 
 filters (omit a key to leave it unset). Return the COMPLETE filter set after this message: start from CURRENT FILTERS, change only what the user asks, and drop filters only when the user widens or starts a new search (a new region or asset class on its own means a new search: reset the others).
 - regions: array of ${REGIONS.map((r) => `"${r.id}"`).join(", ")}. UK is separate from Europe.
 - assets: array of ${ASSET_CLASSES.map((a) => `"${a.id}" (${a.label})`).join(", ")}. Logistics, warehouses and data centres are "industrial".
 - countries: array, only from: ${countries.join(", ")}.
-- q: free-text keywords ONLY for a property name, city, street, tenant or a specific property type (e.g. "Manchester", "data centre", "care home"). Never put asset classes, regions or numbers here. For a specific type, also set its asset class ("data centres" → assets ["industrial"], q "data centre").
+- q: free-text keywords ONLY for a property name, city, street, tenant, or a type narrower than its asset class (e.g. "Manchester", "data centre", "cold storage", "care home", "student housing"). Never put asset-class words (logistics, warehouse, industrial, office, retail, hotel, mixed use), regions, countries or numbers here. For a narrower type, also set its asset class ("data centres" → assets ["industrial"], q "data centre").
 - currency: one of ${["EUR", "GBP", "USD", "AED", "SAR", "SGD", "HKD", "JPY", "AUD"].join(", ")}. The currency the user's prices are in (€ → EUR, £ → GBP, $ → USD). Default ${d.ccy}.
 - minPrice, maxPrice: numbers in MILLIONS of that currency ("€150m" → 150, "AED 1.2bn" → 1200).
 - minYield, maxYield: percentages ("above 6.5%" → minYield 6.5).
@@ -376,17 +461,20 @@ Answer the user's message using ONLY the DATA below. The listings in DATA are th
 Rules:
 - Never invent properties, figures, tenants or facts. Copy figures character for character as given in DATA (write "€74m", not "€74 m"). If something isn't in DATA, say it isn't stated.
 - A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
-- Off-market deals are confidential: you only know how many there are. "lockedInResults" are off-market deals in the results (they match the region, asset class and price band). "lockedHiddenByDetailFilters" are off-market deals in the same region and asset class whose figures (yield, tenure, income…) are confidential, so it is NOT known whether they meet the filters: say they "may be relevant" and need an NDA. Never guess their details.
+- Do not mention off-market or confidential deals at all; the app adds that line itself. "total" may include them, so describe the listed deals rather than quoting total.
 - If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
 - If total is 0, say nothing matches and suggest which filter to relax.
+- You only search and explain listings. You cannot book calls or meetings, send messages, or contact anyone: never offer to, and never say something has been arranged.
 - Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
 - ${action === "compare" ? "The compare view is opening with the deals listed; briefly say how they differ on yield and price." : action === "answer" ? "Answer the question directly from the rows." : "Summarise what was found; name up to 3 standout deals with their yield and price."}`;
-  return chat(
-    [
-      { role: "system", content: system },
-      { role: "user", content: `MESSAGE: ${req.message}\n\nDATA: ${JSON.stringify(facts)}` },
-    ],
-    { job: "smart", maxTokens: 900, effort: "low" },
+  return tidy(
+    await chat(
+      [
+        { role: "system", content: system },
+        { role: "user", content: `MESSAGE: ${req.message}\n\nDATA: ${JSON.stringify(facts)}` },
+      ],
+      { job: "smart", maxTokens: 900, effort: "low" },
+    ),
   );
 }
 
@@ -409,6 +497,14 @@ function row(p: Property, fits: boolean, withSummary = false) {
     summary: withSummary ? p.summary?.slice(0, 220) : undefined,
     data: p.isSample ? "sample" : "Knight Frank tracker",
   };
+}
+
+/** "2 off-market Industrial & Logistics deals in Europe may also be relevant…": only what the locked cards show. */
+function offMarketLine(n: number, f: Filters) {
+  if (!n) return "";
+  const what = f.assets.length ? `${f.assets.map((a) => assetClassLabel(a, true)).join(" or ")} ` : "";
+  const where = f.regions.length ? ` in ${f.regions.map(regionLabel).join(" or ")}` : "";
+  return `${n} off-market ${what}${n === 1 ? "deal" : "deals"}${where} may also be relevant. Their details are released after you sign an NDA.`;
 }
 
 /** The built-in reply when no AI is available: built only from the results. */
