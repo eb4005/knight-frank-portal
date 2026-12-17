@@ -3,6 +3,7 @@ import { placeName } from "@/components/property-card";
 import {
   applyFilters,
   hiddenLockedCount,
+  listingId,
   parseFilters,
   SORTS,
   toQuery,
@@ -12,7 +13,8 @@ import {
 } from "@/lib/filters";
 import { formatIncome, formatMoney, formatPrice, formatSize, formatYieldOf, priceLabel } from "@/lib/format";
 import { ASSET_CLASSES, REGIONS, assetClassLabel, regionLabel } from "@/lib/taxonomy";
-import type { Property, User } from "@/lib/types";
+import { mandateFit } from "@/lib/recommend";
+import type { Mandate, Property, User } from "@/lib/types";
 import { parseMessage } from "./fallback";
 import { toAction, toFilters, type Intent } from "./intent";
 import { aiConfigured, chat, type LlmMessage } from "./llm";
@@ -41,7 +43,15 @@ export async function runAssistant(
   d: FilterDefaults,
 ): Promise<AssistantResponse> {
   const visible = listings.filter((l) => !l.locked).length;
-  const cacheKey = JSON.stringify([user.id, visible, user.mandate, req.message.toLowerCase(), req.current]);
+  const cacheKey = JSON.stringify([
+    user.id,
+    visible,
+    user.mandate,
+    req.message.toLowerCase(),
+    req.current,
+    req.saved,
+    req.viewing,
+  ]);
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   const value = await answer(req, user, listings, d);
@@ -58,6 +68,11 @@ async function answer(
   listings: Listing[],
   d: FilterDefaults,
 ): Promise<AssistantResponse> {
+  // "Why should I choose my saved deal?", "Is this one freehold?": about the
+  // investor's own deals, not a new search.
+  const scope = personalScope(req);
+  if (scope) return answerAbout(scope, req, user, listings);
+
   const prev = parseFilters(new URLSearchParams(req.current), d);
   const countries = [...new Set(listings.flatMap((l) => (l.locked ? [] : [l.property.country])))].sort();
 
@@ -114,6 +129,167 @@ async function answer(
   reply ??= templateReply(intent.action, facts, source === "fallback" && aiConfigured());
 
   return { reply, href, count: results.length, source };
+}
+
+// ─── Questions about the shortlist or the open property ─────────────────────
+
+type Scope = { kind: "saved" | "this"; ids: string[] };
+
+const SAVED_WORDS = /\b(favou?rite[ds]?|favs?|saved|shortlist(ed)?|bookmarked|my (list|picks))\b/;
+const THIS_WORDS = /\bthis( one| property| deal| asset| building| opportunity| investment| scheme)?\b/;
+
+/** Does the message ask about the investor's saved deals, or the property they are looking at? */
+function personalScope(req: AssistantRequest): Scope | null {
+  const t = req.message.toLowerCase();
+  if (SAVED_WORDS.test(t)) return { kind: "saved", ids: req.saved ?? [] };
+  if (req.viewing && THIS_WORDS.test(t)) return { kind: "this", ids: [req.viewing] };
+  return null;
+}
+
+async function answerAbout(scope: Scope, req: AssistantRequest, user: User, listings: Listing[]): Promise<AssistantResponse> {
+  const plain = (reply: string, extra: Partial<AssistantResponse> = {}): AssistantResponse => ({
+    reply,
+    source: "fallback",
+    stay: true,
+    ...extra,
+  });
+  if (scope.kind === "saved" && user.role !== "investor") {
+    return plain("The shortlist is part of the investor view. Each client's saved deals are on their client page in the staff area.");
+  }
+
+  // Only deals this user can see: unknown ids are dropped, locked ones stay teasers.
+  const byId = new Map(listings.map((l) => [listingId(l), l]));
+  const picked = scope.ids.flatMap((id) => byId.get(id) ?? []);
+  const open = picked.filter((l): l is Extract<Listing, { locked: false }> => !l.locked);
+  const locked = picked.length - open.length;
+
+  if (scope.kind === "saved" && picked.length === 0) {
+    return plain("You haven't saved any deals yet. Tap the heart on a card or a property page to add it to your shortlist, then ask me again.");
+  }
+  if (open.length === 0) {
+    return plain(
+      scope.kind === "this"
+        ? "This deal is confidential. Sign the NDA on this page to see its details, and I can then answer questions about it."
+        : `Your saved ${locked === 1 ? "deal is" : "deals are"} confidential. Sign the NDA to see the details, and I can then compare ${locked === 1 ? "it" : "them"} for you.`,
+    );
+  }
+
+  const href =
+    /\bcompare\b/.test(req.message.toLowerCase()) && open.length >= 2 && user.role === "investor"
+      ? `/compare?ids=${open.slice(0, MAX_COMPARE).map((l) => l.property.id).join(",")}`
+      : scope.kind === "saved"
+        ? "/shortlist"
+        : undefined;
+  const m = user.role === "investor" ? user.mandate : undefined;
+  const facts = {
+    about: scope.kind === "saved" ? "the investor's shortlist (deals they saved)" : "the property the investor is looking at",
+    mandate: m ? describeMandate(m) : null,
+    confidentialSavedNotShown: locked,
+    rows: open.slice(0, 6).map((l) => ({
+      ...row(l.property, l.fits, true),
+      highlights: l.property.highlights.slice(0, 4),
+      mandateCheck: m ? statedCriteria(mandateFit(l.property, m), m) : null,
+    })),
+  };
+
+  let reply: string | null = null;
+  if (aiConfigured()) reply = await respondAbout(req, facts);
+  const result: AssistantResponse = {
+    reply: reply ?? aboutTemplate(facts, aiConfigured()),
+    source: reply ? "ai" : "fallback",
+    href,
+    count: open.length,
+    stay: !href?.startsWith("/compare"),
+  };
+  return result;
+}
+
+type AboutFacts = {
+  about: string;
+  mandate: string | null;
+  confidentialSavedNotShown: number;
+  rows: (ReturnType<typeof row> & { highlights: string[]; mandateCheck: Partial<ReturnType<typeof mandateFit>> | null })[];
+};
+
+/** Drops mandate criteria the investor left open, so "meets your any-tenure criterion" can't appear. */
+function statedCriteria(fit: ReturnType<typeof mandateFit>, m: Mandate): Partial<ReturnType<typeof mandateFit>> {
+  const out: Partial<ReturnType<typeof mandateFit>> = {};
+  if (m.regions.length) out.region = fit.region;
+  if (m.assetClasses.length) out.assetClass = fit.assetClass;
+  if (m.dealSizeMin != null || m.dealSizeMax != null) out.size = fit.size;
+  if (m.minYield != null) out.yield = fit.yield;
+  if (m.freeholdOnly) out.tenure = fit.tenure;
+  return out;
+}
+
+async function respondAbout(req: AssistantRequest, facts: AboutFacts) {
+  const several = facts.rows.length > 1;
+  const system = `You are the assistant in Knight Frank's private investment portal. You are talking directly to a professional property investor: call them "you".
+DATA lists ${facts.about}. Answer their message using ONLY DATA.
+Rules:
+- Never invent properties, figures, tenants or facts. Copy figures exactly as written in DATA, with no added spaces ("€92m", "6.80%").
+- When asked why to choose a deal or whether it is good: give the case from its figures and highlights, and say how it fits your mandate. "mandateCheck" lists only the criteria you set; true means met. If one is not met, say which. Do not mention criteria that aren't listed, and never write the words mandateCheck, fitsMandate or DATA.
+- Be balanced: if DATA shows a real point to weigh (leasehold tenure, a WAULT under 5 years, a mandate criterion not met, or a key figure not stated), mention it in one line. If there is none, don't invent one; a long WAULT is a strength, not a risk. Do not tell them to buy; end by offering their Knight Frank advisor for next steps, in a few words.
+${several ? "- Several deals: one line per deal, each starting with its name, then one line on the main trade-off between them." : "- One deal: start with its name, then two or three short lines."}
+- A yield with basis "gross (calculated)" is a gross yield; say so. Otherwise just call it the yield.
+${facts.confidentialSavedNotShown ? `- Mention that ${facts.confidentialSavedNotShown} saved deal(s) are confidential and need an NDA before they can be discussed.
+` : ""}- Plain text, at most ${several ? 110 : 80} words. Lines may start with "- ". No headings, no bold or other markdown, no emojis. British English.`;
+  const data = { ...facts, confidentialSavedNotShown: undefined };
+  const text = await chat(
+    [
+      { role: "system", content: system },
+      { role: "user", content: `MESSAGE: ${req.message}\n\nDATA: ${JSON.stringify(data)}` },
+    ],
+    { job: "smart", maxTokens: 1000, effort: "low" },
+  );
+  // Tidy what the model sometimes adds anyway: bold markers and "€92 m".
+  if (!text) return null;
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/(\d) (m|bn)\b/g, "$1$2")
+    .trim();
+}
+
+/** The built-in answer when no AI is available: the figures and the mandate check. */
+function aboutTemplate(facts: AboutFacts, aiFailed: boolean) {
+  const names: Record<string, string> = { region: "region", assetClass: "asset class", size: "deal size", yield: "yield", tenure: "tenure" };
+  const lines = facts.rows.map((r) => {
+    const check = r.mandateCheck ? Object.entries(r.mandateCheck) : [];
+    const missed = check.filter(([, ok]) => !ok).map(([k]) => names[k]);
+    const fit = !check.length
+      ? ""
+      : missed.length
+        ? ` Meets ${check.length - missed.length} of ${check.length} mandate criteria (not: ${missed.join(", ")}).`
+        : " Meets every part of your mandate.";
+    return `- ${r.name}, ${r.location}: ${r.price}, ${r.yield}${r.yieldBasis?.startsWith("gross") ? " gross" : ""} yield, ${r.tenure}, WAULT ${r.wault}.${fit}`;
+  });
+  const parts = [facts.rows.length === 1 ? "Here are the key facts:" : `Your ${facts.rows.length} saved deals:`, ...lines];
+  if (facts.rows[0]?.highlights.length && facts.rows.length === 1) parts.push(`Highlights: ${facts.rows[0].highlights.join("; ")}.`);
+  if (facts.confidentialSavedNotShown) parts.push(`${facts.confidentialSavedNotShown} saved confidential deal(s) need an NDA first.`);
+  if (aiFailed) parts.push("(Answered by the built-in search; the AI service didn't respond.)");
+  return parts.join("\n");
+}
+
+/** "Europe; Industrial & Logistics; €50m–€200m; yield ≥ 6%" */
+function describeMandate(m: Mandate) {
+  const money = (v: number) => formatMoney(v * 1e6, m.currency);
+  const size =
+    m.dealSizeMin != null && m.dealSizeMax != null
+      ? `${money(m.dealSizeMin)}–${money(m.dealSizeMax)}`
+      : m.dealSizeMax != null
+        ? `up to ${money(m.dealSizeMax)}`
+        : m.dealSizeMin != null
+          ? `from ${money(m.dealSizeMin)}`
+          : "any size";
+  return [
+    m.regions.length ? m.regions.map(regionLabel).join(", ") : "",
+    m.assetClasses.length ? m.assetClasses.map((a) => assetClassLabel(a, true)).join(", ") : "",
+    size === "any size" ? "" : size,
+    m.minYield != null ? `yield ≥ ${m.minYield}%` : "",
+    m.freeholdOnly ? "freehold only" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 // ─── Step 1: message → filters ──────────────────────────────────────────────

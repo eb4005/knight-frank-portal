@@ -4,6 +4,7 @@ import { ArrowRight, Loader2, RotateCcw, SendHorizontal, Sparkles, X } from "luc
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readShortlist } from "@/components/property/use-shortlist";
 import type { AssistantResponse, ChatTurn } from "@/lib/assistant/types";
 import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,13 @@ import { cn } from "@/lib/utils";
 // the portal behind it updates. The conversation is kept for this browser tab
 // (session storage, per user), so it survives moving between pages.
 
-type Msg = ChatTurn & { href?: string; count?: number; source?: AssistantResponse["source"]; error?: boolean };
+type Msg = ChatTurn & {
+  href?: string;
+  count?: number;
+  source?: AssistantResponse["source"];
+  error?: boolean;
+  stay?: boolean;
+};
 type State = { open: boolean; turns: Msg[] };
 
 const EMPTY: State = { open: false, turns: [] };
@@ -83,11 +90,13 @@ export function useAssistant(userId: string) {
           message: text,
           current,
           history: before.filter((t) => !t.error).map(({ role, text }) => ({ role, text })),
+          saved: readShortlist(userId),
+          viewing: /^\/property\/([a-z0-9-]+)\/?$/.exec(window.location.pathname)?.[1],
         }),
       });
       const data = (await res.json()) as AssistantResponse & { error?: string };
       reply = res.ok
-        ? { role: "assistant", text: data.reply, href: data.href, count: data.count, source: data.source }
+        ? { role: "assistant", text: data.reply, href: data.href, count: data.count, source: data.source, stay: data.stay }
         : { role: "assistant", text: data.error ?? "Something went wrong. Please try again.", error: true };
     } catch {
       reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
@@ -96,7 +105,7 @@ export function useAssistant(userId: string) {
     setPending(false);
     // Show the results: the portal reads its filters from the address, so the
     // grid, chips and counts update to match the answer.
-    const href = reply.href && withCurrentView(reply.href);
+    const href = !reply.stay && reply.href && withCurrentView(reply.href);
     if (href && href !== window.location.pathname + window.location.search) router.push(href);
   }
 
@@ -219,7 +228,11 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
                 >
                   {t.href.startsWith("/compare")
                     ? "Open the comparison"
-                    : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
+                    : t.href.startsWith("/shortlist")
+                      ? "Open your shortlist"
+                      : t.href.startsWith("/property/")
+                        ? "Open the property"
+                        : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
                   <ArrowRight className="size-3.5" />
                 </Link>
               )}

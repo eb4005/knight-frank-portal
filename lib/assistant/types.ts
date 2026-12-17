@@ -8,6 +8,10 @@ export type AssistantRequest = {
   current: string;
   /** The last few turns, for follow-ups like "now only freehold". */
   history: ChatTurn[];
+  /** The investor's shortlist (kept in their browser), so "my saved deals" means something. */
+  saved?: string[];
+  /** The property page open in the browser, if any, for "this property" questions. */
+  viewing?: string;
 };
 
 export type AssistantResponse = {
@@ -18,4 +22,6 @@ export type AssistantResponse = {
   count?: number;
   /** "ai" when the language model answered, "fallback" for the built-in parser. */
   source: "ai" | "fallback";
+  /** true = show the link but don't navigate (answers about the shortlist or the open property). */
+  stay?: boolean;
 };

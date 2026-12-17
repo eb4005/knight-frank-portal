@@ -43,7 +43,12 @@ export async function POST(request: Request) {
     .map((t) => ({ role: t.role, text: t.text.slice(0, 1000) }));
   const current = typeof body.current === "string" ? body.current.replace(/^\?/, "").slice(0, 500) : "";
 
+  // Ids only; anything that isn't a listing this user can see is ignored later.
+  const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,80}$/.test(v);
+  const saved = Array.isArray(body.saved) ? [...new Set(body.saved.filter(isId))].slice(0, 30) : [];
+  const viewing = isId(body.viewing) ? body.viewing : undefined;
+
   const listings = toListings(await getProperties(), user, await getNdas(user));
-  const result = await runAssistant({ message, current, history }, user, listings, filterDefaultsFor(user));
+  const result = await runAssistant({ message, current, history, saved, viewing }, user, listings, filterDefaultsFor(user));
   return NextResponse.json(result);
 }

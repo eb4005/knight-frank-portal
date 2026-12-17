@@ -27,6 +27,16 @@ function readRaw(userId: string) {
   }
 }
 
+/** The saved ids, read once (for the assistant, which sends them with a question). */
+export function readShortlist(userId: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(readRaw(userId));
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useShortlist(userId: string) {
   const raw = useSyncExternalStore(
     subscribe,
