@@ -291,3 +291,19 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 - **Honest "couldn't understand".** If the built-in reader recognises nothing and a word search finds nothing, the assistant says so with examples instead of showing an empty portal. Deal names still search.
 - **Region spellings:** middleeast, mid east, M.E., KSA, Emirates, Oman/Bahrain/Kuwait, asia pac, far east, aus/oz, the states, north america. The AI's answer is checked against them too.
 - **Tests:** `chatfix-test.mjs` 17/17 (no AI calls used); all 13 other suites green.
+
+### 2026-12-18: Assistant P0 + P1 (tests in the repo, structured conversation memory)
+- **Why:** the audit found the bugs came from the design (word rules before the AI, no memory of which deals were shown), not the model.
+- **P0, tests (`npm test`, Vitest, dev-only):** `tests/assistant/` runs the real assistant on the real listings with cookies mocked and the AI off or scripted, so no AI quota is used. 84 conversation cases (81 + 2 cache + the 11-turn demo) and 35 unit tests (state checks, references, call details). Cases needing P2/P3 are tagged and run as expected failures. `npm run test:live` is a separate 9-case check against the real AI (about 20 requests), run before deploys.
+- **Before/after (same tests):** 56/84 on the original code → 74/84 after P1; the 10 left are the P2/P3-tagged cases. Saved in `tests/assistant/baseline-before-p1.json` and `results-after-p1.json`.
+- **P1, structure:** the assistant is now separate steps: `state.ts` (conversation state, re-checked on the server every turn), `references.ts` ("the first two", "it", "those", names), `slots.ts` (day, time and time zone over several messages; yes/no), `tools.ts` (typed tool calls), `interpret.ts`, `execute.ts` (portal business logic), `respond.ts` (AI or template reply), `run.ts` (the pipeline). Each step takes and returns plain data, ready to become LangGraph nodes later.
+- **State** (kept by the chat window, sent back each turn): active filters, shown deal ids in display order (off-market ones included, never their details), compared ids, which view is open, the deal in focus, last action, a pending call request with day/time/zone, and preferences said in passing. The cache key now includes it.
+- **"Yes"** to a pending request sends it exactly as the Send button would; earlier cards show "updated below" so only one can be sent.
+
+### Chatbot P2: the AI chooses the action (2026-12-18)
+- When the AI is available it now decides what every message asks for (search, compare, explain, mandate suggestions, contact, save, clarify, other), given the conversation state: the numbered deals on screen, the deal in focus, the open page, favourites count, the last action and any request waiting for "yes". The keyword rules no longer run first; they are only the backup during an AI outage.
+- Still deterministic (no AI request): "yes"/"no", times for a pending call, plain greetings and short thank-yous.
+- The app checks everything the AI returns: positions must exist in the list on screen, filters go through the same validation, confidential deals stay locked, options in a "which first?" question are reduced to plain short text.
+- New "clarify" action: "hotels in Dubai and offices in London" → "Which would you like first: hotels in Dubai or offices in London?"
+- Tests: the 8 P2 regression cases now pass (mocked AI); 119/119 unit + regression; live AI suite 13/13 (4 new P2 phrasings). Note: the app's own limit of 12 AI requests a minute per user makes fast back-to-back live tests fall back to the rules; space them out.
+- Still to do (P3): saving from the chat, a confirmed chat request creating a real meeting; LangGraph would fit the confirm-and-resume step.

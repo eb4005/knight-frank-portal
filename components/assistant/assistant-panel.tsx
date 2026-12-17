@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Logo } from "@/components/brand/logo";
 import { readShortlist } from "@/components/property/use-shortlist";
+import type { ConversationState } from "@/lib/assistant/state";
 import type { AssistantResponse, ChatTurn, RequestProposal } from "@/lib/assistant/types";
 import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
@@ -22,11 +23,13 @@ type Msg = ChatTurn & {
   stay?: boolean;
   /** A call or viewing request offered by the assistant, and what the investor did with it. */
   proposal?: RequestProposal;
-  requestState?: "sent" | "cancelled";
+  /** "replaced": a later message updated this request (only the newest one can be sent). */
+  requestState?: "sent" | "cancelled" | "replaced";
   query?: string;
   action?: "search" | "compare";
 };
-type State = { open: boolean; turns: Msg[] };
+/** `conv`: the conversation state from the last answer (see lib/assistant/state.ts); the server re-checks it. */
+type State = { open: boolean; turns: Msg[]; conv?: ConversationState };
 
 const EMPTY: State = { open: false, turns: [] };
 const key = (userId: string) => `kf_chat_${userId}`;
@@ -77,7 +80,8 @@ export function useAssistant(userId: string) {
     const text = message.trim();
     if (!text || pending) return;
     const before = read(userId).turns;
-    write(userId, { open: true, turns: [...before, { role: "user", text }] });
+    const conv = read(userId).conv;
+    write(userId, { ...read(userId), open: true, turns: [...before, { role: "user", text }] });
     setPending(true);
 
     // Follow-ups refine what the portal is showing, or else the last answer's
@@ -87,6 +91,7 @@ export function useAssistant(userId: string) {
     const current = window.location.pathname === "/portal" ? window.location.search : lastQuery;
 
     let reply: Msg;
+    let autoSend = false;
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
@@ -98,9 +103,12 @@ export function useAssistant(userId: string) {
           saved: readShortlist(userId),
           viewing: /^\/property\/([a-z0-9-]+)\/?$/.exec(window.location.pathname)?.[1],
           lastAction: last?.action,
+          state: conv,
         }),
       });
       const data = (await res.json()) as AssistantResponse & { error?: string };
+      if (res.ok && data.state) write(userId, { ...read(userId), conv: data.state });
+      autoSend = res.ok && !!data.autoSend;
       reply = res.ok
         ? {
             role: "assistant",
@@ -117,8 +125,15 @@ export function useAssistant(userId: string) {
     } catch {
       reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
     }
-    write(userId, { open: true, turns: [...read(userId).turns, reply] });
+    // A newer version of a request replaces the earlier cards, so only one can be sent.
+    const earlier = read(userId).turns.map((t) => (reply.proposal && t.proposal && !t.requestState ? { ...t, requestState: "replaced" as const } : t));
+    write(userId, { ...read(userId), open: true, turns: [...earlier, reply] });
     setPending(false);
+    // "Yes" to a pending request: send it, exactly as if Send had been pressed.
+    if (reply.proposal && autoSend) {
+      await sendRequest(read(userId).turns.length - 1, reply.proposal.when);
+      return;
+    }
     // Show the results: the portal reads its filters from the address, so the
     // grid, chips and counts update to match the answer.
     const href = !reply.stay && reply.href && withCurrentView(reply.href);
@@ -128,7 +143,10 @@ export function useAssistant(userId: string) {
   /** Marks the offered request on turn `index` as sent or cancelled. */
   const settle = (index: number, requestState: Msg["requestState"], extra?: Msg) => {
     const turns = read(userId).turns.map((t, i) => (i === index ? { ...t, requestState } : t));
-    write(userId, { ...read(userId), turns: extra ? [...turns, extra] : turns });
+    // Sent or cancelled with the buttons: nothing is waiting for a "yes" any more.
+    const conv = read(userId).conv;
+    const settled = requestState && conv ? { ...conv, pending: undefined } : conv;
+    write(userId, { ...read(userId), turns: extra ? [...turns, extra] : turns, conv: settled });
   };
 
   /** "Send request": only now does anything reach the advisor. */
@@ -169,7 +187,7 @@ export function useAssistant(userId: string) {
     sendRequest,
     cancelRequest: (index: number) => settle(index, "cancelled"),
     setOpen: (open: boolean) => set({ open }),
-    reset: () => write(userId, { open: true, turns: [] }),
+    reset: () => write(userId, { open: true, turns: [], conv: undefined }),
   };
 }
 
@@ -418,6 +436,7 @@ function RequestCard({
   const [when, setWhen] = useState(p.when);
   const title = p.topic === "viewing" ? "Request a viewing" : "Request a call";
   if (state === "cancelled") return <p className="mt-2 text-xs text-muted-foreground">{title}: cancelled, nothing was sent.</p>;
+  if (state === "replaced") return <p className="mt-2 text-xs text-muted-foreground">{title}: updated below.</p>;
   if (state === "sent") {
     return (
       <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-ink">

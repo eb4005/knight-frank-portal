@@ -1,5 +1,7 @@
 // Shapes shared by the assistant's server route and the chat panel in the browser.
 
+import type { ConversationState } from "./state";
+
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 
 export type AssistantRequest = {
@@ -14,6 +16,8 @@ export type AssistantRequest = {
   viewing?: string;
   /** What the previous answer did, so "I said 2" repeats it with the new number. */
   lastAction?: "search" | "compare";
+  /** The conversation state from the previous answer (re-checked on the server; see state.ts). */
+  state?: unknown;
 };
 
 /** A call or viewing request the assistant offers to send; the investor confirms it in the chat. */
@@ -42,4 +46,8 @@ export type AssistantResponse = {
   query?: string;
   /** What this answer did: shown results or opened the compare view. */
   action?: "search" | "compare";
+  /** The conversation state after this answer; the window sends it back with the next message. */
+  state?: ConversationState;
+  /** The investor said yes: the window sends the offered request now, as if Send were pressed. */
+  autoSend?: boolean;
 };

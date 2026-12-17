@@ -48,8 +48,10 @@ export async function POST(request: Request) {
   const saved = Array.isArray(body.saved) ? [...new Set(body.saved.filter(isId))].slice(0, 30) : [];
   const viewing = isId(body.viewing) ? body.viewing : undefined;
   const lastAction = body.lastAction === "compare" ? "compare" : body.lastAction === "search" ? "search" : undefined;
+  // Checked field by field against this user's listings in sanitizeState; oversized state is ignored.
+  const state = body.state && JSON.stringify(body.state).length <= 8_000 ? body.state : undefined;
 
   const listings = toListings(await getProperties(), user, await getNdas(user));
-  const result = await runAssistant({ message, current, history, saved, viewing, lastAction }, user, listings, filterDefaultsFor(user));
+  const result = await runAssistant({ message, current, history, saved, viewing, lastAction, state }, user, listings, filterDefaultsFor(user));
   return NextResponse.json(result);
 }
