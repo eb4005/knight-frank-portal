@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AssistantResponse, ChatTurn } from "@/lib/assistant/types";
+import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
 
 // The assistant's chat panel. It slides in from the right and stays open while
@@ -95,7 +96,8 @@ export function useAssistant(userId: string) {
     setPending(false);
     // Show the results: the portal reads its filters from the address, so the
     // grid, chips and counts update to match the answer.
-    if (reply.href && reply.href !== window.location.pathname + window.location.search) router.push(reply.href);
+    const href = reply.href && withCurrentView(reply.href);
+    if (href && href !== window.location.pathname + window.location.search) router.push(href);
   }
 
   return {

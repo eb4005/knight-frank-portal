@@ -176,7 +176,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Styling | **Tailwind CSS + shadcn/ui**, Lucide icons |
 | Animation | **Framer Motion** |
 | Globe | **globe.gl** (three.js), client-only dynamic import |
-| Map view | Leaflet + OpenStreetMap tiles (property page map; portal map view not built yet) |
+| Map view | Leaflet + OpenStreetMap tiles: property page map, and the portal's Cards / List / Map switch (`?view=`) |
 | Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
 | AI | **Groq for now** (free tier; `openai/gpt-oss-20b` reads the question, `openai/gpt-oss-120b` writes the reply; key `GROQ_API_KEY`) via `app/api/assistant/route.ts`; switch to Claude when credits are bought (only `lib/assistant/llm.ts` changes). Built-in keyword fallback when no key or the API fails |
 | Auth | Signed session cookie (jose) + `proxy.ts` and server-side role checks; demo users in `data/users.json` |

@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { withCurrentView } from "@/lib/portal-view";
 import { ASSET_CLASSES, REGIONS } from "@/lib/taxonomy";
 
 export type Crumb = { href?: string; label: string };
@@ -47,7 +48,7 @@ function MarketSwitcher() {
     const q = new URLSearchParams();
     if (region) q.set("region", region);
     if (asset) q.set("asset", asset);
-    router.push(`/portal${q.size ? `?${q}` : ""}`);
+    router.push(withCurrentView(`/portal${q.size ? `?${q}` : ""}`));
   };
   const select =
     "h-8 rounded-lg border bg-white px-2 text-xs text-ink outline-none focus-visible:border-ink";

@@ -1,6 +1,7 @@
 "use client";
 
-import { Lock, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, List, Lock, Map as MapIcon, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { ListingCard } from "@/components/property-card";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,13 @@ import {
   type SortId,
 } from "@/lib/filters";
 import { formatMoney } from "@/lib/format";
+import { parseView, type ViewId } from "@/lib/portal-view";
 import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Mandate } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { FilterPanel } from "./filter-panel";
+import { ResultsList } from "./results-list";
+import { ResultsMap } from "./results-map";
 import { CLEARED, useFilters, type UpdateFilters } from "./use-filters";
 
 /**
@@ -47,6 +52,7 @@ export function Portal({
   userId?: string;
 }) {
   const { filters: f, update } = useFilters(defaults);
+  const view = parseView(useSearchParams().get("view"));
 
   const all = useMemo(() => applyFilters(listings, { ...f, limit: undefined }), [listings, f]);
   const results = f.limit ? all.slice(0, f.limit) : all;
@@ -88,7 +94,8 @@ export function Portal({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewSwitch view={view} />
             {/* Mobile and tablet: the same filters in a slide-over panel. */}
             <Sheet>
               <SheetTrigger asChild>
@@ -137,14 +144,18 @@ export function Portal({
 
         {chips.length > 0 && <Chips chips={chips} update={update} />}
 
-        {results.length > 0 ? (
+        {results.length === 0 ? (
+          <EmptyState onClear={() => update(CLEARED)} />
+        ) : view === "map" ? (
+          <ResultsMap results={results} />
+        ) : view === "list" ? (
+          <ResultsList results={results} userId={userId} />
+        ) : (
           <div className="kf-results-grid mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((l, i) => (
               <ListingCard key={listingId(l)} listing={l} priority={i < 3} userId={userId} />
             ))}
           </div>
-        ) : (
-          <EmptyState onClear={() => update(CLEARED)} />
         )}
 
         {hidden > 0 && (
@@ -278,6 +289,43 @@ function Chips({ chips, update }: { chips: Chip[]; update: UpdateFilters }) {
           Clear all
         </button>
       )}
+    </div>
+  );
+}
+
+const VIEW_OPTIONS: { id: ViewId; label: string; Icon: typeof List }[] = [
+  { id: "cards", label: "Cards", Icon: LayoutGrid },
+  { id: "list", label: "List", Icon: List },
+  { id: "map", label: "Map", Icon: MapIcon },
+];
+
+/** Cards | List | Map. The choice goes in the address (?view=), next to the filters. */
+function ViewSwitch({ view }: { view: ViewId }) {
+  const choose = (id: ViewId) => {
+    const q = new URLSearchParams(window.location.search);
+    if (id === "cards") q.delete("view");
+    else q.set("view", id);
+    const query = q.toString().replace(/%2C/g, ",");
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  };
+  return (
+    <div role="group" aria-label="Show results as" className="flex h-9 rounded-lg border bg-white p-0.5">
+      {VIEW_OPTIONS.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={view === id}
+          onClick={() => choose(id)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink",
+            view === id ? "bg-ink text-white" : "text-muted-foreground hover:text-ink",
+          )}
+        >
+          <Icon className="size-4" />
+          <span className="hidden sm:inline">{label}</span>
+          <span className="sr-only sm:hidden">{label}</span>
+        </button>
+      ))}
     </div>
   );
 }

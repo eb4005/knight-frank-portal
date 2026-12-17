@@ -21,7 +21,10 @@ export function useFilters(defaults: FilterDefaults) {
       const next = { ...current, ...patch };
       // A "top N" cut (set by the AI assistant) ends as soon as the user refines the search.
       if (!("limit" in patch)) next.limit = undefined;
-      const query = toQuery(next, { sort, ccy });
+      const view = new URLSearchParams(window.location.search).get("view");
+      let query = toQuery(next, { sort, ccy });
+      // Keep the chosen view (list or map) while the filters change.
+      if (view && view !== "cards") query = query ? `${query}&view=${view}` : `view=${view}`;
       const url = query ? `?${query}` : window.location.pathname;
       if (mode === "push") window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
