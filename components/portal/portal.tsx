@@ -1,24 +1,14 @@
 "use client";
 
-import { LayoutGrid, List, Lock, Map as MapIcon, PanelLeftClose, PanelLeftOpen, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, List, Lock, MapPin, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useSyncExternalStore } from "react";
-import { ListingCard } from "@/components/property-card";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   applyFilters,
   facetCounts,
   hiddenLockedCount,
-  listingId,
   SORTS,
   type FilterDefaults,
   type Filters,
@@ -30,7 +20,9 @@ import { parseView, type ViewId } from "@/lib/portal-view";
 import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Mandate } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CompareDock } from "./compare-tray";
 import { FilterPanel } from "./filter-panel";
+import { OpportunityGrid } from "./opportunity-grid";
 import { ResultsList } from "./results-list";
 import { ResultsMap } from "./results-map";
 import { CLEARED, useFilters, type UpdateFilters } from "./use-filters";
@@ -53,7 +45,14 @@ export function Portal({
 }) {
   const { filters: f, update } = useFilters(defaults);
   const view = parseView(useSearchParams().get("view"));
-  const [filtersHidden, setFiltersHidden] = useFiltersHidden();
+  // Desktop: the filter column beside the results (closed by default, remembered).
+  // Phones and tablets: the same filters in a slide-over drawer.
+  const [filtersOpen, setFiltersOpen] = useFiltersOpen();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const toggleFilters = () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setFiltersOpen(!filtersOpen);
+    else setDrawerOpen(true);
+  };
 
   const all = useMemo(() => applyFilters(listings, { ...f, limit: undefined }), [listings, f]);
   const results = f.limit ? all.slice(0, f.limit) : all;
@@ -61,6 +60,11 @@ export function Portal({
   const hidden = useMemo(() => hiddenLockedCount(listings, f), [listings, f]);
   const chips = activeChips(f);
   const sorts = SORTS.filter((s) => s.id !== "match" || mandate);
+  // Deals that can be compared: the full listings this investor may see.
+  const lookup = useMemo(
+    () => new Map(listings.flatMap((l) => (l.locked ? [] : [[l.property.id, l.property] as const]))),
+    [listings],
+  );
 
   const panel = (
     <FilterPanel
@@ -73,85 +77,41 @@ export function Portal({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-10 px-5 md:px-8 xl:px-12">
-      {/* Desktop: filters stay in view while the results scroll (68px = header height). */}
-      <aside
-        id="filter-sidebar"
-        className={cn(
-          "sticky top-[68px] -ml-2.5 hidden h-[calc(100dvh-68px)] w-[17.25rem] shrink-0 overflow-y-auto py-8 pl-2.5 pr-1",
-          !filtersHidden && "lg:block",
-        )}
-      >
-        {panel}
-      </aside>
-
-      <section className="min-w-0 flex-1 py-8" aria-labelledby="results-title">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              Opportunities
-            </p>
-            <h1 id="results-title" className="mt-2 text-3xl text-ink md:text-[40px] md:leading-tight">
+    <div className="mx-auto w-full max-w-[1500px] flex-1 px-[4%]">
+      <section className="py-7" aria-labelledby="results-title">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 id="results-title" className="text-[30px] leading-[1.15] text-ink md:text-[36px] md:leading-[42px]">
               {title(f)}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
-              {f.limit && all.length > f.limit
-                ? `Top ${f.limit} of ${all.length} opportunities`
-                : `${all.length} ${all.length === 1 ? "opportunity" : "opportunities"}`}
+            {/* Shows "93"; screen readers hear "93 opportunities". */}
+            <p className="text-[20px] leading-none tabular-nums text-muted-foreground" aria-live="polite">
+              {f.limit && all.length > f.limit ? `Top ${f.limit} of ${all.length}` : all.length}
+              <span className="sr-only"> {all.length === 1 && !f.limit ? "opportunity" : "opportunities"}</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Desktop: hide the filter column to give the results the full width (remembered). */}
-            <Button
-              variant="outline"
-              className="hidden lg:inline-flex"
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className={cn(TRIGGER, filtersOpen && "lg:border-[#103b2e] lg:bg-[#eef2ef] lg:text-[#103b2e]")}
               aria-controls="filter-sidebar"
-              aria-expanded={!filtersHidden}
-              onClick={() => setFiltersHidden(!filtersHidden)}
+              aria-expanded={filtersOpen}
+              onClick={toggleFilters}
             >
-              {filtersHidden ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-              {filtersHidden ? "Show filters" : "Hide filters"}
-              {filtersHidden && chips.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-ink px-1.5 text-[11px] text-white">{chips.length}</span>
-              )}
-            </Button>
+              <SlidersHorizontal className="size-4" />
+              <span className="hidden lg:inline">{filtersOpen ? "Hide filters" : "Filters"}</span>
+              <span className="lg:hidden">Filters</span>
+              {chips.length > 0 && <span className="tabular-nums"> · {chips.length}</span>}
+            </button>
             <ViewSwitch view={view} />
-            {/* Mobile and tablet: the same filters in a slide-over panel. */}
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button variant="outline" className="lg:hidden">
-                  <SlidersHorizontal className="size-4" />
-                  Filters
-                  {chips.length > 0 && (
-                    <span className="ml-0.5 rounded-full bg-ink px-1.5 text-[11px] text-white">
-                      {chips.length}
-                    </span>
-                  )}
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-[88vw] max-w-sm gap-0 overflow-y-auto">
-                <SheetHeader className="sr-only">
-                  <SheetTitle>Filters</SheetTitle>
-                  <SheetDescription>Refine the opportunities shown.</SheetDescription>
-                </SheetHeader>
-                <div className="flex-1 p-5 pt-6">{panel}</div>
-                <div className="sticky bottom-0 border-t bg-white p-4">
-                  <SheetClose asChild>
-                    <Button size="lg" className="w-full">
-                      Show {results.length} {results.length === 1 ? "result" : "results"}
-                    </Button>
-                  </SheetClose>
-                </div>
-              </SheetContent>
-            </Sheet>
-
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="hidden sm:inline">Sort</span>
+            <span aria-hidden className="mx-1.5 hidden h-6 w-px bg-[#d9ddd7] sm:block" />
+            <label className="flex items-center">
+              <span className="sr-only">Sort</span>
               <select
                 value={f.sort}
                 onChange={(e) => update({ sort: e.target.value as SortId })}
-                className="h-9 rounded-lg border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+                className="h-[38px] min-w-[140px] rounded-[5px] border border-[#c9cfc9] bg-white px-3 text-[13.5px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson sm:min-w-[160px]"
               >
                 {sorts.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -165,19 +125,51 @@ export function Portal({
 
         {chips.length > 0 && <Chips chips={chips} update={update} />}
 
-        {results.length === 0 ? (
-          <EmptyState onClear={() => update(CLEARED)} />
-        ) : view === "map" ? (
-          <ResultsMap results={results} />
-        ) : view === "list" ? (
-          <ResultsList results={results} userId={userId} />
-        ) : (
-          <div className={cn("kf-results-grid mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3", filtersHidden && "lg:grid-cols-3 xl:grid-cols-4")}>
-            {results.map((l, i) => (
-              <ListingCard key={listingId(l)} listing={l} priority={i < 3} userId={userId} />
-            ))}
+        <div className="mt-[22px] flex">
+          {/* Desktop filter column: slides open to 260px beside the results (260ms). */}
+          <aside
+            id="filter-sidebar"
+            aria-label="Filters"
+            className={cn(
+              "hidden shrink-0 overflow-clip transition-[width,margin,opacity,visibility] duration-[260ms] ease-out motion-reduce:[transition-duration:0s] lg:block",
+              filtersOpen ? "visible mr-6 w-[260px] opacity-100" : "invisible mr-0 w-0 opacity-0",
+            )}
+          >
+            <div className="sticky top-[84px] max-h-[calc(100dvh-100px-var(--kf-dock,0px))] w-[260px] overflow-y-auto rounded-lg border border-[#dce1db] bg-[#faf9f6] p-4 shadow-[0_4px_18px_#103b2e05]">
+              {panel}
+            </div>
+          </aside>
+
+          <div className="@container min-w-0 flex-1">
+            {results.length === 0 ? (
+              <EmptyState onClear={() => update(CLEARED)} />
+            ) : view === "map" ? (
+              <ResultsMap results={results} />
+            ) : view === "list" ? (
+              <ResultsList results={results} userId={userId} />
+            ) : (
+              <OpportunityGrid listings={results} userId={userId} mandate={mandate} />
+            )}
           </div>
-        )}
+        </div>
+
+        {/* Phones and tablets: the same filters in a drawer. */}
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <SheetContent side="left" className="w-[88vw] max-w-sm gap-0 overflow-y-auto bg-[#faf9f6]">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Filters</SheetTitle>
+              <SheetDescription>Refine the opportunities shown.</SheetDescription>
+            </SheetHeader>
+            <div className="flex-1 p-5 pt-12">{panel}</div>
+            <div className="sticky bottom-0 border-t bg-white p-4">
+              <SheetClose asChild>
+                <Button size="lg" className="w-full">
+                  Show {results.length} {results.length === 1 ? "result" : "results"}
+                </Button>
+              </SheetClose>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {hidden > 0 && (
           <p className="mt-6 flex items-start gap-2 text-xs text-muted-foreground">
@@ -192,6 +184,7 @@ export function Portal({
           Other regions: fictional sample data. Prices are shown in each listing&apos;s own
           currency; price filters convert at fixed demo exchange rates.
         </p>
+        <CompareDock lookup={lookup} mandate={mandate} />
       </section>
     </div>
   );
@@ -317,11 +310,11 @@ function Chips({ chips, update }: { chips: Chip[]; update: UpdateFilters }) {
 const VIEW_OPTIONS: { id: ViewId; label: string; Icon: typeof List }[] = [
   { id: "cards", label: "Cards", Icon: LayoutGrid },
   { id: "list", label: "List", Icon: List },
-  { id: "map", label: "Map", Icon: MapIcon },
+  { id: "map", label: "Map", Icon: MapPin },
 ];
 
 /** Cards | List | Map. The choice goes in the address (?view=), next to the filters. */
-function ViewSwitch({ view }: { view: ViewId }) {
+export function ViewSwitch({ view, views = ["cards", "list", "map"] }: { view: ViewId; views?: ViewId[] }) {
   const choose = (id: ViewId) => {
     const q = new URLSearchParams(window.location.search);
     if (id === "cards") q.delete("view");
@@ -330,16 +323,16 @@ function ViewSwitch({ view }: { view: ViewId }) {
     window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
   };
   return (
-    <div role="group" aria-label="Show results as" className="flex h-9 rounded-lg border bg-white p-0.5">
-      {VIEW_OPTIONS.map(({ id, label, Icon }) => (
+    <div role="group" aria-label="Show results as" className="flex h-[38px] gap-1">
+      {VIEW_OPTIONS.filter((o) => views.includes(o.id)).map(({ id, label, Icon }) => (
         <button
           key={id}
           type="button"
           aria-pressed={view === id}
           onClick={() => choose(id)}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink",
-            view === id ? "bg-ink text-white" : "text-muted-foreground hover:text-ink",
+            "inline-flex items-center gap-1.5 rounded-[5px] px-2.5 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson sm:px-3",
+            view === id ? "bg-[#103b2e] text-white" : "text-ink hover:bg-[#efeee9]",
           )}
         >
           <Icon className="size-4" />
@@ -350,6 +343,10 @@ function ViewSwitch({ view }: { view: ViewId }) {
     </div>
   );
 }
+
+// The Filters trigger, outlined; dark green while the filter column is open.
+const TRIGGER =
+  "inline-flex h-[38px] items-center gap-1.5 rounded-[5px] border border-[#c9cfc9] bg-white px-3 text-[13.5px] text-ink transition-colors hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson";
 
 function EmptyState({ onClear }: { onClear: () => void }) {
   return (
@@ -369,13 +366,13 @@ function EmptyState({ onClear }: { onClear: () => void }) {
   );
 }
 
-// ─── Filter column shown or hidden (desktop), remembered in this browser ─────
+// ─── Filter column open or closed (desktop), remembered in this browser ─────
 
-const FILTERS_KEY = "kf_filters_hidden";
+const FILTERS_KEY = "kf_filters_open";
 const filterListeners = new Set<() => void>();
 
-function useFiltersHidden() {
-  const hidden = useSyncExternalStore(
+function useFiltersOpen() {
+  const open = useSyncExternalStore(
     (l) => {
       filterListeners.add(l);
       return () => filterListeners.delete(l);
@@ -397,5 +394,5 @@ function useFiltersHidden() {
     }
     filterListeners.forEach((l) => l());
   };
-  return [hidden, set] as const;
+  return [open, set] as const;
 }

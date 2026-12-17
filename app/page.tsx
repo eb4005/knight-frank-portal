@@ -5,6 +5,7 @@ import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 import { MandateEditor } from "@/components/dashboard/mandate-editor";
 import { RecentlyViewed, type RecentItem } from "@/components/dashboard/recently-viewed";
+import { Reveal } from "@/components/reveal";
 import { Panorama, type Market } from "@/components/landing/panorama";
 import { ImmersiveListingCard } from "@/components/immersive-card";
 import { requireUser } from "@/lib/auth";
@@ -70,8 +71,10 @@ export default async function Overview() {
     <>
       <AppHeader user={user} />
       <main className="flex-1 bg-white">
+        <Reveal>
         <div className="mx-auto max-w-[1440px] px-5 pt-8 md:px-8 md:pt-10 xl:px-12">
           {/* ── Greeting and mandate ── */}
+          <div data-kf-reveal>
           <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-muted-foreground">
             {user.organisation} · {todayLabel()}
           </p>
@@ -96,9 +99,12 @@ export default async function Overview() {
               View {matches.length} {matches.length === 1 ? "match" : "matches"} <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
+          </div>
 
           {/* ── Panorama: global markets ── */}
-          <Panorama markets={markets} initial={m?.regions[0] ?? "europe"} />
+          <div data-kf-reveal>
+            <Panorama markets={markets} initial={m?.regions[0] ?? "europe"} />
+          </div>
 
         </div>
 
@@ -112,7 +118,9 @@ export default async function Overview() {
             </SectionHead>
             <div data-overview-recommendations className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
               {recommended.map((l, i) => (
-                <ImmersiveListingCard key={listingId(l)} listing={l} priority={i < 2} userId={user.id} />
+                <div key={listingId(l)} data-kf-reveal className="flex min-w-0 flex-col [&>article]:flex-1">
+                  <ImmersiveListingCard listing={l} priority={i < 2} userId={user.id} />
+                </div>
               ))}
             </div>
           </section>
@@ -131,6 +139,7 @@ export default async function Overview() {
             <RecentlyViewed userId={user.id} items={items} />
           </div>
         </section>
+        </Reveal>
       </main>
       <AppFooter advisorName={advisor?.name} />
     </>
@@ -199,7 +208,7 @@ function SectionHead({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div data-kf-reveal className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
         <h2 className={small ? "mt-2 text-2xl text-ink" : "mt-2 text-[32px] leading-tight text-ink"}>{title}</h2>

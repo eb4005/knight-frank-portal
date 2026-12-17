@@ -37,9 +37,9 @@ export function FilterPanel({
   const assetTotal = Object.values(facets.assets).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-4 accent-[#103b2e] [&>section+section]:border-t [&>section+section]:border-[#e4e1da] [&>section+section]:pt-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-sans text-sm font-semibold text-ink">Filters</h2>
+        <h2 className="font-heading text-lg text-[#17382e]">Filters</h2>
         {activeCount > 0 && (
           <button
             type="button"
@@ -163,7 +163,7 @@ export function FilterPanel({
       </Section>
 
       <Section title="Tenure">
-        <div className="grid grid-cols-3 rounded-lg border bg-white p-0.5 text-xs">
+        <div className="grid grid-cols-3 rounded-[5px] border border-[#d4dbd5] bg-white p-0.5 text-xs">
           {([undefined, "freehold", "leasehold"] as const).map((t) => (
             <button
               key={t ?? "any"}
@@ -213,7 +213,7 @@ export function FilterPanel({
 }
 
 const SELECT =
-  "h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
+  "h-9 w-full rounded-[5px] border border-[#d4dbd5] bg-white px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
 
 function Section({
   title,
@@ -227,9 +227,7 @@ function Section({
   return (
     <section>
       <div className="mb-2.5 flex items-center justify-between">
-        <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {title}
-        </h3>
+        <h3 className="font-heading text-[15px] leading-[1.35] text-[#17382e]">{title}</h3>
         {aside}
       </div>
       {children}
@@ -256,7 +254,7 @@ function OptionList<T extends string>({
   onSelect: (ids: T[]) => void;
 }) {
   const row =
-    "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors";
+    "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[13px] transition-colors";
   return (
     <ul className="-mx-2.5 space-y-0.5">
       <li>
@@ -284,7 +282,7 @@ function OptionList<T extends string>({
               <span className="flex-1">{o.label}</span>
               {o.mandate && (
                 <span
-                  className="size-1.5 rounded-full bg-ink/60"
+                  className="size-1.5 rounded-full bg-[#103b2e]"
                   title="In your mandate"
                   aria-label="In your mandate"
                 />
@@ -298,12 +296,12 @@ function OptionList<T extends string>({
   );
 }
 
-// Active rows: warm background with a crimson bar (crimson marks active states).
-const ACTIVE = "bg-warm font-medium text-ink shadow-[inset_3px_0_0_var(--crimson)]";
-const IDLE = "text-foreground/80 hover:bg-warm-2 hover:text-ink";
+// Active rows: a slightly deeper ivory with a thin Knight Frank red rule.
+const ACTIVE = "bg-[#efeee9] font-medium text-ink shadow-[inset_2px_0_0_var(--crimson)]";
+const IDLE = "text-foreground/80 hover:bg-[#f2f1ec] hover:text-ink";
 
 function Count({ n }: { n: number }) {
-  return <span className="min-w-5 text-right text-xs tabular-nums opacity-70">{n}</span>;
+  return <span className="ml-auto min-w-5 text-right text-xs tabular-nums opacity-70">{n}</span>;
 }
 
 /** Commit typed text after a short pause, so results follow as you type. */
@@ -338,7 +336,7 @@ function TextInput({ value, onCommit }: { value: string; onCommit: (v: string) =
         placeholder="Name, city, country or type"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-9 w-full rounded-lg border bg-white pl-8 pr-8 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full rounded-[5px] border border-[#d4dbd5] bg-white pl-8 pr-8 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button
@@ -388,7 +386,7 @@ function NumberInput({
         placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="h-9 w-full rounded-lg border bg-white pl-2.5 pr-8 text-sm tabular-nums placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-9 w-full rounded-[5px] border border-[#d4dbd5] bg-white pl-2.5 pr-8 text-sm tabular-nums placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
         {suffix}

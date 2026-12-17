@@ -3,16 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
+import { compareRows } from "@/components/compare/rows";
 import { PageBar } from "@/components/page-bar";
 import { PageIntro } from "@/components/page-intro";
-import { placeName } from "@/components/property-card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
-import { formatIncome, formatPrice, formatSize, formatYieldOf, priceLabel } from "@/lib/format";
 import { canSeeDetails, getNdas } from "@/lib/nda";
 import { getProperty } from "@/lib/properties";
-import { fitsMandate } from "@/lib/recommend";
-import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 
@@ -35,32 +32,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;
   const m = user.mandate;
 
-  const rows: { label: string; value: (p: Property) => React.ReactNode }[] = [
-    { label: "Location", value: (p) => `${placeName(p)} · ${regionLabel(p.region)}` },
-    { label: "Asset class", value: (p) => `${assetClassLabel(p.assetClass, true)} · ${p.subType}` },
-    { label: "Price", value: (p) => <Figure label={priceLabel(p)} value={formatPrice(p)} /> },
-    {
-      label: "Yield",
-      value: (p) => (
-        <Figure
-          label={p.yield == null ? "" : p.yieldCalculated ? "Gross yield (calculated)" : "Net initial yield"}
-          value={formatYieldOf(p)}
-        />
-      ),
-    },
-    { label: "Income", value: (p) => formatIncome(p) },
-    { label: "Size", value: (p) => formatSize(p) ?? "Not stated" },
-    {
-      label: "Tenure",
-      value: (p) =>
-        p.tenure === "freehold"
-          ? "Freehold"
-          : `Leasehold${p.leaseYearsRemaining ? ` · ${p.leaseYearsRemaining} yrs left` : ""}`,
-    },
-    { label: "WAULT", value: (p) => (p.wault ? `${p.wault} years` : "Not stated") },
-    ...(m ? [{ label: "Your mandate", value: (p: Property) => (fitsMandate(p, m) ? "Fits" : "Partial fit") }] : []),
-    { label: "Source", value: (p) => (p.isSample ? "Sample data" : "KF Private Office tracker, Oct 2024") },
-  ];
+  const rows = compareRows(m);
 
   return (
     <>
@@ -147,15 +119,6 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
         </div>
       </main>
       <AppFooter advisorName={advisor?.name} />
-    </>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <span className="block font-heading text-xl text-ink">{value}</span>
-      {label && <span className="block text-xs text-muted-foreground">{label}</span>}
     </>
   );
 }

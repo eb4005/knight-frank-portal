@@ -148,3 +148,43 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Capital Access motion: cards fade up once as they come into view. Nothing moves for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .kf-awaiting {
+    opacity: 0;
+  }
+  .kf-awaiting:focus-within {
+    opacity: 1;
+  }
+  .kf-pop {
+    animation: kf-emerge 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--lag, 0ms) backwards;
+  }
+}
+/* A favourite being removed fades and settles before the others close the gap. */
+.kf-leaving {
+  pointer-events: none;
+  animation: kf-leave 0.28s ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-leaving {
+    animation: none;
+    opacity: 0;
+  }
+}
+@keyframes kf-leave {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes kf-emerge {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
