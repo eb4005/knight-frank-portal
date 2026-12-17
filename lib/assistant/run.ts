@@ -289,7 +289,7 @@ async function answerAbout(scope: Scope, req: AssistantRequest, user: User, list
     ...extra,
   });
   if (scope.kind === "saved" && user.role !== "investor") {
-    return plain("The shortlist is part of the investor view. Each client's saved deals are on their client page in the staff area.");
+    return plain("Favourites are part of the investor view. Each client's saved deals are on their client page in the staff area.");
   }
 
   // Only deals this user can see: unknown ids are dropped, locked ones stay teasers.
@@ -299,7 +299,7 @@ async function answerAbout(scope: Scope, req: AssistantRequest, user: User, list
   const locked = picked.length - open.length;
 
   if (scope.kind === "saved" && picked.length === 0) {
-    return plain("You haven't saved any deals yet. Tap the heart on a card or a property page to add it to your shortlist, then ask me again.");
+    return plain("You haven't saved any deals yet. Tap the heart on a card or a property page to add it to your favourites, then ask me again.");
   }
   if (open.length === 0) {
     return plain(
@@ -313,11 +313,11 @@ async function answerAbout(scope: Scope, req: AssistantRequest, user: User, list
     /\bcompare\b/.test(req.message.toLowerCase()) && open.length >= 2 && user.role === "investor"
       ? `/compare?ids=${open.slice(0, MAX_COMPARE).map((l) => l.property.id).join(",")}`
       : scope.kind === "saved"
-        ? "/shortlist"
+        ? "/favourites"
         : undefined;
   const m = user.role === "investor" ? user.mandate : undefined;
   const facts = {
-    about: scope.kind === "saved" ? "the investor's shortlist (deals they saved)" : "the property the investor is looking at",
+    about: scope.kind === "saved" ? "the investor's favourites (deals they saved)" : "the property the investor is looking at",
     mandate: m ? describeMandate(m) : null,
     confidentialSavedNotShown: locked,
     rows: open.slice(0, 6).map((l) => ({
@@ -388,6 +388,9 @@ function tidy(text: string | null) {
     .replace(/(\d) (m|bn)\b/g, "$1$2")
     .replace(/(\d) %/g, "$1%")
     .replace(/\bWALT\b|\bWault\b/g, "WAULT")
+    // The portal calls it "Favourites" now.
+    .replace(/\bshortlisted\b/gi, "saved")
+    .replace(/\bshortlists?\b/gi, "favourites")
     .trim();
 }
 

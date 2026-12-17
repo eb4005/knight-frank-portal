@@ -4,8 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 
 /**
- * Property location: a Leaflet map with a crimson pin on a muted base map
- * (standard OpenStreetMap tiles, desaturated with CSS). It replaces the old
+ * Property location: a Leaflet map with a crimson pin on a colour base map
+ * (standard OpenStreetMap tiles, in colour). It replaces the old
  * OpenStreetMap iframe, which often showed blank tiles. Zoom depends on how
  * exact the location is, so a town-level pin isn't shown at street level.
  * Scroll-wheel zoom is off so the page scrolls normally.
@@ -15,11 +15,14 @@ export function LocationMap({
   lng,
   label,
   precision,
+  className = "h-80",
 }: {
   lat: number;
   lng: number;
   label: string;
   precision: "postcode" | "street" | "town" | "sample";
+  /** Height of the map (Tailwind classes). */
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,7 +39,7 @@ export function LocationMap({
       map = L.map(el, { scrollWheelZoom: false, zoomControl: true, attributionControl: true }).setView([lat, lng], zoom);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        className: "kf-map-tiles", // muted in globals.css so the crimson pin stands out
+        className: "kf-map-tiles", // styled in globals.css
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       // A drawn pin (no image files), in brand crimson.
@@ -59,5 +62,5 @@ export function LocationMap({
     };
   }, [lat, lng, label, precision]);
 
-  return <div ref={ref} role="img" aria-label={`Map: ${label}`} className="relative z-0 h-80 w-full bg-warm" />;
+  return <div ref={ref} role="img" aria-label={`Map: ${label}`} className={`relative z-0 w-full bg-warm ${className}`} />;
 }

@@ -74,7 +74,7 @@ Advisor and Admin share one staff area; the admin sees an extra "Manage properti
 ### Must have (the brief's core)
 1. **Login page:** Knight Frank branding, email + password, login button, institutional design.
 2. **First-login mandate onboarding:** three quick questions (regions, asset classes, deal size + target yield), saved to the user's profile and used for recommendations. Skippable.
-3. **Global landing page:** choose one of 8 regions: **Asia, Australia, Europe, UK, USA, Africa, Middle East, Rest of the World**. Uses a **3D globe** plus **region cards** with opportunity counts (see section 7). Plus a "Recommended for you" row.
+3. **Global landing page:** choose one of 8 regions: **Asia, Australia, Europe, UK, USA, Africa, Middle East, Rest of the World**. Since 2026-12-17 this is the **"Panorama" Overview** (Edwin's approved design): a wide photo per region with a "Global markets" directory and live counts on the right of the photo; no globe (see section 7). Plus mandate matches, favourites and recently viewed.
 4. **Asset classes:** All Assets; Industrial, Logistics & Data Centres; Retail (Units, Malls & Retail Parks); Offices; Hotels; Mixed Use; Other / Miscellaneous (care homes, education, specialist).
 5. **Property listing portal:** visual, concise cards (thumbnail, name, city/country, asset class, GLA/NLA, net income, **yield**, **asking price**, tenure, short description). Easy to scan, not text-heavy.
 6. **Frictionless navigation (KEY requirement):** from inside the portal the investor can switch region, country, asset class and filters without returning to the homepage. Example: Middle East logistics → Europe hotels in one step. Use a sticky filter bar and URL query params as the single source of truth for filter state.
@@ -85,7 +85,7 @@ Advisor and Admin share one staff area; the admin sees an extra "Manage properti
 
 ### Should have
 11. Compare properties side by side (price, yield, income, size, geography, asset class, tenure).
-12. Shortlist / favourites.
+12. Favourites (renamed from "Shortlist" on 2026-12-17; page `/favourites`, `/shortlist` redirects).
 13. Recently viewed.
 14. Map view (toggle list / card / map).
 15. Recommended for you (from mandate, saved, viewed).
@@ -102,17 +102,17 @@ Advisor and Admin share one staff area; the admin sees an extra "Manage properti
 
 1. Sarah logs in → recognised as investor.
 2. First visit: mandate onboarding (Europe, Logistics, €50–200m, 6%+).
-3. Landing: slowly rotating globe with 8 region markers + counts; region cards; "Recommended for you".
-4. Clicks Europe → camera glides → portal opens filtered to Europe.
+3. Overview: panoramic market directory (hover previews a region, click opens it), mandate matches, favourites.
+4. Clicks Europe → portal opens filtered to Europe.
 5. Picks Industrial, Logistics & Data Centres.
 6. Browses cards; some are locked (confidential).
 7. Filters: yield ≥ 6%, freehold → results update instantly.
 8. Asks AI: "Show me the three highest-yielding ones under €150m" → filters update, grid shows 3, AI summarises. "Compare them" → compare view opens.
 9. Opens a property detail page.
 10. Unlocks a confidential deal via NDA → downloads IM.
-11. Shortlists two; sends an enquiry → confirmation names her advisor.
+11. Saves two to favourites; sends an enquiry → confirmation names her advisor.
 12. Switches to Middle East → Hotels from the same portal, with no restart.
-13. Returns another day: Recently viewed, Shortlist, new recommendations.
+13. Returns another day: Recently viewed, Favourites, new recommendations.
 14. Staff login: sees Sarah's activity and enquiry; adds a property (AI pre-fill from PDF).
 
 Personalisation point: everyone sees the **same facts** from the same dataset; personalisation changes recommendations, default view, the AI's "fits your mandate" notes, and access to confidential deals.
@@ -155,14 +155,13 @@ Example queries that must work:
 Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, intuitive, international, premium, branded.** It should feel like a premium institutional investment platform, closer to Bloomberg / private banking than a property portal.
 
 - **"Capital Access" design (adopted 2026-12-16, from Knight Frank's logo and Edwin's mockup):** charcoal `#202320`, crimson `#D0103A` (hover `#B00D31`), warm greys `#EFEFEB`/`#F7F7F4`, lines `#E6E6E1`. Crimson only for primary buttons, links, active states, region markers and the NDA lock; figures stay charcoal. Source Serif 4 (400) headings, Inter body, tabular numbers. Corners 8px on controls, 16px on panels/cards. Real logo in `components/brand/logo.tsx`. Footer: "Prototype built for Knight Frank technical assessment · Sample data".
-- **Edwin's rule: keep it simple.** Professional, user-friendly and polished, but **minimal animation and 3D**: only gentle fades and hover states (under 0.3s, never blocking). Build the landing with region cards first; the globe is optional and decided only after the core works.
+- **Edwin's rule: keep it simple.** Professional, user-friendly and polished, but **minimal animation and 3D**: only gentle fades and hover states (under 0.3s, never blocking). (The globe was later dropped for the Panorama design, 2026-12-17.)
 - **Login:** one shared login page for all roles. The role is stored on the user record (never inferred from the email). A signed session cookie carries the user id and role; server-side checks protect every route; after login, users are redirected by role (investor → landing, advisor/admin → staff dashboard). Add one-click demo account buttons and a "Knight Frank staff sign in (SSO)" link showing the production journey.
 - Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
-- **3D only on the landing page:** an understated globe (charcoal, fine country dots, slow rotation that stops on hover, crimson region markers with a hover tooltip; click selects the region and the globe turns to it, then "Explore" opens the portal). No satellite imagery.
-  - **UK** must be a separate marker from **Europe** (avoid overlap/click conflicts).
-  - **Rest of the World** is a button, not a pin.
-  - Region **cards** beside or below the globe are the fast, accessible alternative (keyboard, mobile).
-- Inside the portal: **no globe**. Use a compact region switcher in the filter bar.
+- **Panorama design (adopted 2026-12-17, replaces the globe):** sign-in on a full-screen London photo with a white card on the right (435px, 26px radius; demo accounts in a collapsed "Demo accounts" disclosure, `KF_DEMO_MODE=off` hides them). Overview: one wide photo per region (`public/images/capital-access`, mapped by name in `lib/region-images.ts`), "Global markets" overlaid on the right of the photo, 420ms crossfade, reduced motion respected, asset-class menu applies to counts and links. Photos are illustrative AI-generated scenes, labelled as such. No globe anywhere; `globe.gl` removed.
+- **Property page (2026-12-17, Edwin's request):** laid out like Knight Frank's own property pages (photos left, title/price/facts and the advisor cards right, key-figure row, grey "about" band, highlights, "Additional information" accordion, full-width colour map, slim sticky bar on scroll). The mandate, advisor and documents cards keep their look.
+- **Maps are in colour** (Edwin: no black-and-white maps).
+- Inside the portal: a compact region switcher in the filter bar.
 - Subtle motion elsewhere (Framer Motion): fades, layout transitions. Respect `prefers-reduced-motion`.
 - Label any fictional data or stock images as **"Sample data"**.
 
@@ -175,13 +174,12 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Framework | **Next.js (App Router) + TypeScript** |
 | Styling | **Tailwind CSS + shadcn/ui**, Lucide icons |
 | Animation | **Framer Motion** |
-| Globe | **globe.gl** (three.js), client-only dynamic import |
 | Map view | Leaflet + OpenStreetMap tiles: property page map, and the portal's Cards / List / Map switch (`?view=`) |
 | Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
 | AI | **Groq for now** (free tier; `openai/gpt-oss-20b` reads the question, `openai/gpt-oss-120b` writes the reply; key `GROQ_API_KEY`) via `app/api/assistant/route.ts`; switch to Claude when credits are bought (only `lib/assistant/llm.ts` changes). Built-in keyword fallback when no key or the API fails |
 | Auth | Signed session cookie (jose) + `proxy.ts` and server-side role checks; demo users in `data/users.json` |
 | Staff data | Activity, enquiries, staff reviews and admin listing changes in signed httpOnly cookies (`lib/signed-cookie.ts`); prototype only, one database later. PDF text via `unpdf` |
-| State | URL query params for filters; local storage (wrapped in try/catch) for shortlist and recently viewed; **signed httpOnly cookies per user for NDA status and the edited mandate** (so the server can trust them; see NOTES.md) |
+| State | URL query params for filters; local storage (wrapped in try/catch) for favourites (code name `shortlist`, key `kf_shortlist_<user>`) and recently viewed; **signed httpOnly cookies per user for NDA status and the edited mandate** (so the server can trust them; see NOTES.md) |
 | Hosting | **Vercel**, code on **GitHub** |
 
 Suggested structure:
@@ -189,11 +187,11 @@ Suggested structure:
 app/
   (auth)/login/page.tsx
   onboarding/page.tsx
-  page.tsx                 # global landing (globe + region cards)
+  page.tsx                 # Overview (Panorama: region photos + Global markets)
   portal/page.tsx          # listings + filter bar + AI panel
   property/[id]/page.tsx   # detail page
   compare/page.tsx
-  shortlist/page.tsx
+  favourites/page.tsx
   staff/page.tsx           # activity + enquiries
   staff/properties/new/page.tsx
   api/assistant/route.ts   # LLM → filters

@@ -2,6 +2,10 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // "Shortlist" was renamed "Favourites": keep old links and bookmarks working.
+  async redirects() {
+    return [{ source: "/shortlist", destination: "/favourites", permanent: false }];
+  },
   // Cache Components / Partial Prefetching are left off on purpose: every page in this
   // portal is per-user (login cookie), and the classic rendering model is simpler to
   // reason about and explain for a prototype.

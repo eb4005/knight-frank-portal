@@ -9,7 +9,8 @@ import { ASSET_CLASSES, REGIONS } from "@/lib/taxonomy";
 import type { Mandate } from "@/lib/types";
 
 /** "Edit" on the mandate panel: change regions, asset classes, deal size and yield. */
-export function MandateEditor({ mandate: m }: { mandate: Mandate }) {
+/** `onLight`: the trigger sits on a white page (the Overview) rather than a dark panel. */
+export function MandateEditor({ mandate: m, onLight = false }: { mandate: Mandate; onLight?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(updateMandate, undefined);
 
@@ -26,7 +27,15 @@ export function MandateEditor({ mandate: m }: { mandate: Mandate }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="border-b border-crimson pb-0.5 text-xs font-medium text-white">Edit</DialogTrigger>
+      <DialogTrigger
+        className={
+          onLight
+            ? "border-b border-crimson pb-0.5 text-[13px] font-medium text-ink transition-colors hover:text-crimson"
+            : "border-b border-crimson pb-0.5 text-xs font-medium text-white"
+        }
+      >
+        Edit<span className="sr-only"> your investment mandate</span>
+      </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-panel p-0 sm:max-w-lg">
         {/* Submitting from a handler keeps the ticked boxes if the server returns an error. */}
         <form

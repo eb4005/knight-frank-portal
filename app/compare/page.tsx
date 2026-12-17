@@ -66,7 +66,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
     <>
       <AppHeader user={user} />
       <PageBar
-        crumbs={[{ href: "/", label: "Overview" }, { href: "/shortlist", label: "Shortlist" }, { label: "Compare" }]}
+        crumbs={[{ href: "/", label: "Overview" }, { href: "/favourites", label: "Favourites" }, { label: "Compare" }]}
       />
       <main className="flex-1 bg-white">
         <div className="mx-auto max-w-[1440px] px-5 py-12 md:px-8 xl:px-12">
@@ -75,7 +75,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
             title="Compare opportunities"
             actions={
               <Button asChild variant="outline" className="px-4">
-                <Link href="/shortlist">Change selection</Link>
+                <Link href="/favourites">Change selection</Link>
               </Button>
             }
           >
@@ -93,10 +93,10 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
             <div className="mt-10 rounded-panel border border-dashed border-border px-6 py-14 text-center">
               <h2 className="text-2xl text-ink">Pick at least two deals</h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Tick two to four opportunities on your shortlist, then choose Compare.
+                Tick two to four opportunities in your favourites, then choose Compare.
               </p>
               <Button asChild size="lg" className="mt-6 px-5">
-                <Link href="/shortlist">Go to shortlist</Link>
+                <Link href="/favourites">Go to favourites</Link>
               </Button>
             </div>
           ) : (

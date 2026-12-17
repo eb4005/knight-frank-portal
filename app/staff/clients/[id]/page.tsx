@@ -65,7 +65,7 @@ export default async function ClientPage({ params }: PageProps<"/staff/clients/[
 
           <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat label="Deal views" value={file.viewsThisWeek} note="Last 7 days" />
-            <Stat label="Shortlisted" value={saved.length} />
+            <Stat label="Favourites" value={saved.length} />
             <Stat label="NDAs signed" value={file.ndas.length} />
             <Stat label="Open enquiries" value={open} alert={open > 0} />
           </div>
@@ -99,11 +99,11 @@ export default async function ClientPage({ params }: PageProps<"/staff/clients/[
               </section>
 
               <section>
-                <SectionTitle>Shortlist</SectionTitle>
+                <SectionTitle>Favourites</SectionTitle>
                 {saved.length ? (
                   <DealList deals={saved} m={m} />
                 ) : (
-                  <EmptyNote>Nothing shortlisted yet.</EmptyNote>
+                  <EmptyNote>No favourites yet.</EmptyNote>
                 )}
               </section>
 

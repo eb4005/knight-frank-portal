@@ -1,9 +1,9 @@
 import type { RegionId } from "./taxonomy";
 
 /**
- * Where each region's marker sits on the globe. "Rest of the World" has no pin
- * (it isn't one place), so it is a button instead. The UK is placed apart from
- * Europe so the two markers don't overlap or steal each other's clicks.
+ * A representative point per region: where the map view's padlock marker for
+ * locked deals sits. "Rest of the World" has no point (it isn't one place).
+ * The UK is placed apart from Europe so the two markers don't overlap.
  */
 export const REGION_POINTS: Partial<Record<RegionId, { lat: number; lng: number }>> = {
   uk: { lat: 54.5, lng: -3 },

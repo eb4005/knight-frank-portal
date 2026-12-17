@@ -30,15 +30,19 @@ export function EnquiryDialog({
   action: (prev: EnquiryState, form: FormData) => Promise<EnquiryState>;
   propertyName: string;
   advisorName?: string;
-  /** "outline" is for dark backgrounds (the navy advisor card). */
-  variant?: "primary" | "outline";
+  /** "outline" is for dark backgrounds (the navy advisor card); "compact" for the sticky bar. */
+  variant?: "primary" | "outline" | "compact";
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
     <Dialog>
       <DialogTrigger asChild>
-        {variant === "primary" ? (
+        {variant === "compact" ? (
+          <Button className="h-10 px-4">
+            <MessageSquare className="size-4" /> <span className="max-sm:sr-only">Speak to Knight Frank</span>
+          </Button>
+        ) : variant === "primary" ? (
           <Button size="lg" className="w-full px-4">
             <MessageSquare className="size-4" /> Speak to Knight Frank
           </Button>

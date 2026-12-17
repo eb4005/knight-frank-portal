@@ -13,7 +13,7 @@ export function ShortlistDocuments({ userId, items }: { userId: string; items: R
   if (!ids.length) {
     return (
       <p className="rounded-panel border border-dashed border-border px-5 py-6 text-sm text-muted-foreground">
-        Save deals to your shortlist and their IMs appear here.{" "}
+        Save deals to your favourites and their IMs appear here.{" "}
         <Link href="/portal" className="text-crimson underline-offset-4 hover:underline">
           Browse opportunities
         </Link>

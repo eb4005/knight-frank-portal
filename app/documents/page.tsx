@@ -76,7 +76,7 @@ export default async function DocumentsPage() {
           </section>
 
           <section className="mt-14">
-            <h2 className="text-2xl text-ink">Information Memoranda for your shortlist</h2>
+            <h2 className="text-2xl text-ink">Information Memoranda for your favourites</h2>
             <div className="mt-5">
               <ShortlistDocuments userId={user.id} items={publicDocs} />
             </div>

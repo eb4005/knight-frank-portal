@@ -16,14 +16,14 @@ function isActive(href: string, pathname: string) {
   if (href === "/portal") return pathname.startsWith("/portal") || pathname.startsWith("/property");
   // Staff home covers the client pages; property management has its own item.
   if (href === "/staff") return pathname === "/staff" || pathname.startsWith("/staff/clients");
-  if (href === "/shortlist") return pathname.startsWith("/shortlist") || pathname.startsWith("/compare");
+  if (href === "/favourites") return pathname.startsWith("/favourites") || pathname.startsWith("/compare");
   return pathname.startsWith(href);
 }
 
 function useLabel(userId: string, showCount: boolean) {
   const { ids } = useShortlist(userId);
   return (item: NavItem) =>
-    item.href === "/shortlist" && showCount && ids.length > 0 ? `${item.label} · ${ids.length}` : item.label;
+    item.href === "/favourites" && showCount && ids.length > 0 ? `${item.label} · ${ids.length}` : item.label;
 }
 
 /** Desktop navigation: the active page is underlined in crimson. */

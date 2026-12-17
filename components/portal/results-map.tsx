@@ -13,7 +13,7 @@ import { REGION_POINTS } from "@/lib/region-geo";
 import { assetClassLabel, regionLabel, type RegionId } from "@/lib/taxonomy";
 
 /**
- * The map view: the same results as the cards, as pins on a muted
+ * The map view: the same results as the cards, as pins on a colour
  * OpenStreetMap base map. Pins that sit close together merge into a numbered
  * circle; clicking it zooms in. Clicking a pin opens a short summary.
  *

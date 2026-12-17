@@ -14,7 +14,7 @@ const NAV: Record<User["role"], NavItem[]> = {
   investor: [
     { href: "/", label: "Overview" },
     { href: "/portal", label: "Opportunities" },
-    { href: "/shortlist", label: "Shortlist" },
+    { href: "/favourites", label: "Favourites" },
     { href: "/documents", label: "Documents" },
     { href: "/research", label: "Research" },
   ],

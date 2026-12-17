@@ -277,8 +277,8 @@ export function AssistantPanel({ chat }: { chat: ReturnType<typeof useAssistant>
                 >
                   {t.href.startsWith("/compare")
                     ? "Open the comparison"
-                    : t.href.startsWith("/shortlist")
-                      ? "Open your shortlist"
+                    : t.href.startsWith("/favourites")
+                      ? "Open your favourites"
                       : t.href.startsWith("/property/")
                         ? "Open the property"
                         : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}

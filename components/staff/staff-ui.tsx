@@ -13,8 +13,8 @@ import { PendingButton } from "./pending-button";
 
 const ACTION: Record<ActivityType, { icon: typeof Eye; text: string }> = {
   view: { icon: Eye, text: "viewed" },
-  save: { icon: Heart, text: "shortlisted" },
-  unsave: { icon: HeartOff, text: "removed from shortlist" },
+  save: { icon: Heart, text: "added to favourites" },
+  unsave: { icon: HeartOff, text: "removed from favourites" },
   nda: { icon: FileSignature, text: "signed the NDA for" },
   im: { icon: Download, text: "downloaded the IM for" },
   enquiry: { icon: Mail, text: "sent an enquiry about" },

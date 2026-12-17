@@ -1,12 +1,16 @@
 import Link from "next/link";
 import {
+  CalendarClock,
   Check,
+  ChevronDown,
   Download,
   FileText,
+  KeyRound,
   Lock,
-  LockOpen,
   MapPin,
+  Maximize2,
   Minus,
+  Percent,
   Phone,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -19,9 +23,11 @@ import { LocationMap } from "@/components/property/location-map";
 import { RecordView } from "@/components/property/use-recent";
 import { MoneyText, placeName } from "@/components/property-card";
 import { EnquiryDialog } from "@/components/property/enquiry-dialog";
+import { Gallery } from "@/components/property/gallery";
+import { ShareButton } from "@/components/property/share-button";
+import { StickySummary } from "@/components/property/sticky-summary";
 import { NdaDialog } from "@/components/property/nda-dialog";
 import { SaveButton } from "@/components/property/save-button";
-import { Button } from "@/components/ui/button";
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import {
   formatIncome,
@@ -187,100 +193,84 @@ function FullDetail({
       : ["Listed", longDate(p.listedAt)],
   ];
 
+  const facts = [
+    { icon: Maximize2, value: formatSize(p) ?? (p.keys ? `${p.keys} keys` : null), label: p.sizeBasis ?? "Size" },
+    { icon: Percent, value: p.yield != null ? formatYieldOf(p) : null, label: p.yieldCalculated ? "Gross yield" : "NIY" },
+    { icon: KeyRound, value: p.tenure === "freehold" ? "Freehold" : "Leasehold", label: "Tenure" },
+    { icon: CalendarClock, value: p.wault ? `${p.wault} yrs` : null, label: "WAULT" },
+  ].filter((f) => f.value);
+  const tags = [
+    p.knightFrankSale && "Knight Frank sale",
+    p.status === "under-offer" && "Under offer",
+    p.confidential && (ndaSignedAt ? `Confidential · NDA signed ${shortDate(ndaSignedAt)}` : "Confidential"),
+    p.isSample && "Sample data",
+  ].filter((t): t is string => !!t);
+  const images = p.images.length ? p.images : [ASSET_CLASS_IMAGE[p.assetClass]];
+  const shownDetails = details.filter((d): d is [string, string] => Boolean(d[1]));
+
   return (
     <>
-      <header className="mt-5 flex flex-wrap items-end justify-between gap-6">
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            {placeName(p)} · {regionLabel(p.region)}
-          </p>
-          <h1 className="mt-2 text-3xl text-ink md:text-[2.6rem] md:leading-tight">{p.name}</h1>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <Tag>{p.subType}</Tag>
-            {p.strategy && <Tag>{p.strategy}</Tag>}
-            {p.knightFrankSale && <Tag>Knight Frank sale</Tag>}
-            {p.status === "under-offer" && <Tag dark>Under offer</Tag>}
-            {p.confidential && (
-              <Tag dark>
-                <LockOpen className="size-3" />
-                {ndaSignedAt ? `Confidential · NDA signed ${shortDate(ndaSignedAt)}` : "Confidential"}
-              </Tag>
-            )}
-            {p.isSample && <Tag>Sample data</Tag>}
-          </div>
+      <StickySummary title={p.name} price={formatPrice(p)}>
+        {investor && <EnquiryDialog action={enquire} propertyName={p.name} advisorName={advisor?.name} variant="compact" />}
+      </StickySummary>
+
+      {/* ── Photos (left) · title, price, facts and the advisor (right) ── */}
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_428px] xl:gap-10">
+        {/* The photos stay in view while the details beside them scroll (wide screens) */}
+        <div className="lg:sticky lg:top-[148px] lg:self-start">
+          <Gallery images={images} name={p.name} sample={p.isSample} caption={p.imageCaption} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {investor && <SaveButton userId={user.id} propertyId={p.id} />}
-          <Button variant="outline" size="lg" className="px-4" asChild>
-            <a href={`/property/${p.id}/im`} download>
-              <Download className="size-4" /> Download IM
-            </a>
-          </Button>
-        </div>
-      </header>
 
-      <Gallery images={p.images} name={p.name} sample={p.isSample} caption={p.imageCaption} />
+        <div className="space-y-6">
+          <header data-detail-top>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              {placeName(p)} · {regionLabel(p.region)}
+            </p>
+            <h1 className="mt-2 text-[34px] leading-[1.1] text-ink md:text-[40px]">{p.name}</h1>
 
-      <dl className="mt-8 grid grid-cols-2 rounded-panel border border-line sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
-        {figures.map((f) => (
-          <div key={f.label} className="p-4 sm:p-5">
-            <dt className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {f.label}
-            </dt>
-            <dd
-              className={cn(
-                "mt-1 whitespace-nowrap font-heading text-2xl tabular-nums text-ink",
-                f.emphasis && "font-medium",
-              )}
-            >
-              <MoneyText value={f.value} />
-            </dd>
-            {f.note && <dd className="mt-0.5 text-xs text-muted-foreground">{f.note}</dd>}
-          </div>
-        ))}
-      </dl>
+            <p className="mt-5 text-sm text-ink">{priceLabel(p)}</p>
+            <p className="mt-0.5 text-[28px] font-semibold tabular-nums text-ink">
+              <MoneyText value={formatPrice(p)} />
+            </p>
+            {figures[0].note && <p className="text-xs text-muted-foreground">{figures[0].note}</p>}
 
-      <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-12">
-          <Section title="Investment summary">
-            <p className="text-lg leading-relaxed text-foreground/90">{p.summary}</p>
-            {p.description && (
-              <p className="mt-4 leading-relaxed text-muted-foreground">{p.description}</p>
-            )}
-          </Section>
+            <p className="mt-5 text-lg font-medium leading-snug text-ink">
+              {p.subType} {p.strategy ? `· ${p.strategy} ` : ""}investment in {placeName(p)}
+            </p>
+            <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">{p.summary}</p>
 
-          {p.highlights.length > 0 && (
-            <Section title="Key investment highlights">
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {p.highlights.map((h) => (
-                  <li key={h} className="flex gap-3 rounded-lg bg-warm-2 p-4 text-sm leading-snug">
-                    <Check className="mt-0.5 size-4 shrink-0 text-ink" />
-                    {h}
+            <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-3">
+              {investor && <SaveButton userId={user.id} propertyId={p.id} plain />}
+              <ShareButton />
+              <a
+                href={`/property/${p.id}/im`}
+                download
+                className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink transition-colors hover:text-crimson"
+              >
+                <Download aria-hidden className="size-4 text-crimson" /> Download IM
+              </a>
+            </div>
+
+            <p className="mt-5 text-xs text-muted-foreground">
+              Property ref: {p.id.toUpperCase()}
+              {tags.length > 0 && <> · {tags.join(" · ")}</>}
+            </p>
+
+            {facts.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3 text-[15px] text-ink" aria-label="Key facts">
+                {facts.map((f) => (
+                  <li key={f.label} className="flex items-start gap-2">
+                    <f.icon aria-hidden className="mt-0.5 size-4 text-muted-foreground" />
+                    <span>
+                      <span className="block font-medium tabular-nums">{f.value}</span>
+                      <span className="block text-xs text-muted-foreground">{f.label}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
-            </Section>
-          )}
+            )}
+          </header>
 
-          <Section title="Property details">
-            <dl className="grid gap-x-8 sm:grid-cols-2">
-              {details
-                .filter((d): d is [string, string] => Boolean(d[1]))
-                .map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-4 border-b py-2.5 text-sm">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="text-right font-medium text-foreground/90">{v}</dd>
-                  </div>
-                ))}
-            </dl>
-          </Section>
-
-          <Section title="Location">
-            <MapBlock p={p} />
-          </Section>
-        </div>
-
-        <aside className="space-y-5 lg:sticky lg:top-[92px] lg:self-start">
           {investor && user.mandate && <MandateFit p={p} m={user.mandate} />}
           {investor ? (
             <AdvisorCard advisor={advisor}>
@@ -296,14 +286,85 @@ function FullDetail({
             </div>
           )}
           <DocumentsCard id={p.id} />
-        </aside>
+        </div>
       </div>
 
-      <p className="mt-14 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+      {/* ── Key figures ── */}
+      <dl className="mt-14 grid grid-cols-2 gap-y-8 border-y border-line py-8 sm:grid-cols-3 lg:grid-cols-6" data-key-figures>
+        {figures.map((f) => (
+          <div key={f.label} className="px-3 text-center">
+            <dt className="text-sm text-muted-foreground">{f.label}</dt>
+            <dd className={cn("mt-1.5 whitespace-nowrap font-heading text-2xl tabular-nums text-ink", f.emphasis && "font-medium")}>
+              <MoneyText value={f.value} />
+            </dd>
+            {f.note && <dd className="mt-0.5 text-xs text-muted-foreground">{f.note}</dd>}
+          </div>
+        ))}
+      </dl>
+      <div className="mt-8 flex flex-wrap justify-center gap-4">
+        <OutlineLink href={`/property/${p.id}/im`} download>
+          Information Memorandum
+        </OutlineLink>
+        <OutlineLink href="#location">Location map</OutlineLink>
+        {investor && <OutlineLink href="/favourites">Compare with favourites</OutlineLink>}
+      </div>
+
+      {/* ── About the investment (full-width grey band): only when there is more than the summary above ── */}
+      {p.description && (
+        <section className="-mx-5 mt-14 bg-warm-2 px-5 py-14 md:-mx-8 md:px-8 xl:-mx-12 xl:px-12">
+          <div className="mx-auto max-w-[850px]">
+            <h2 className="text-[34px] leading-tight text-ink">A little more about the investment</h2>
+            <p className="mt-6 text-[17px] leading-relaxed text-ink/85">{p.description}</p>
+          </div>
+        </section>
+      )}
+
+      <div className="mx-auto max-w-[850px]">
+        {p.highlights.length > 0 && (
+          <section className="mt-14">
+            <h2 className="text-[34px] leading-tight text-ink">Key investment highlights</h2>
+            <ul className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+              {p.highlights.map((h) => (
+                <li key={h} className="flex gap-3 text-[15px] leading-snug text-ink">
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-crimson" />
+                  {h}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mt-14">
+          <h2 className="text-[30px] leading-tight text-ink">Additional information</h2>
+          <details className="group mt-4 border-b border-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between py-5 text-xl font-medium text-ink [&::-webkit-details-marker]:hidden">
+              Property details
+              <ChevronDown aria-hidden className="size-5 text-crimson transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <dl className="grid gap-x-8 pb-6 sm:grid-cols-2">
+              {shownDetails.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 border-b border-line py-2.5 text-sm">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="text-right font-medium text-foreground/90">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </section>
+      </div>
+
+      {/* ── Location: a full-width colour map ── */}
+      <section id="location" className="mt-14 scroll-mt-40">
+        <h2 className="sr-only">Location</h2>
+        <MapBlock p={p} />
+      </section>
+
+      <p className="mx-auto mt-12 max-w-[850px] text-xs leading-relaxed text-muted-foreground">
         {p.addedBy ? (
           <>
-            Added through the admin&rsquo;s &ldquo;Add property&rdquo; form: figures as entered and
-            reviewed by Knight Frank staff. Shown as sample data in the prototype; the photo is a
+            Added by {p.addedBy.name} on {longDate(p.addedBy.at)} through the admin&rsquo;s
+            &ldquo;Add property&rdquo; form{p.addedBy.document ? `, from ${p.addedBy.document}` : ""}:
+            figures as entered and reviewed by Knight Frank staff. Shown as sample data in the prototype; the photo is a
             library image and does not show the asset.
           </>
         ) : p.isSample ? (
@@ -324,65 +385,33 @@ function FullDetail({
   );
 }
 
-function Gallery({
-  images,
-  name,
-  sample,
-  caption,
-}: {
-  images: string[];
-  name: string;
-  sample: boolean;
-  caption?: string;
-}) {
-  const [main, ...rest] = images;
-  // Real listings have one photo: it takes the full width.
-  const single = rest.length === 0;
+function OutlineLink({ href, download, children }: { href: string; download?: boolean; children: React.ReactNode }) {
   return (
-    <div
-      className={cn(
-        "mt-6 grid h-72 gap-2 overflow-hidden rounded-panel sm:h-[26rem]",
-        !single && "sm:grid-cols-3 sm:grid-rows-2",
-      )}
+    <a
+      href={href}
+      download={download}
+      className="inline-flex h-11 min-w-[200px] items-center justify-center border border-crimson px-5 text-sm font-semibold text-crimson transition-colors hover:bg-crimson hover:text-white"
     >
-      <div className={cn("relative", !single && "sm:col-span-2 sm:row-span-2")}>
-        {caption && (
-          <span className="absolute bottom-3 left-3 z-10 rounded bg-black/50 px-2 py-0.5 text-[11px] font-medium text-white">
-            {caption}
-          </span>
-        )}
-        <Image
-          src={main}
-          alt={sample ? `${name} (illustrative photo)` : name}
-          fill
-          priority
-          sizes={single ? "(min-width: 1280px) 1216px, 100vw" : "(min-width: 640px) 66vw, 100vw"}
-          className="object-cover"
-        />
-      </div>
-      {rest.slice(0, 2).map((src) => (
-        <div key={src} className="relative hidden sm:block">
-          <Image src={src} alt="" fill sizes="33vw" className="object-cover" />
-        </div>
-      ))}
-    </div>
+      {children}
+    </a>
   );
 }
 
 function MapBlock({ p }: { p: Property }) {
   return (
     <div>
-      <div className="overflow-hidden rounded-panel border border-line">
+      <div className="overflow-hidden border border-line">
         <LocationMap
           lat={p.lat}
           lng={p.lng}
           label={placeName(p)}
           precision={p.isSample ? "sample" : (p.locationPrecision ?? "town")}
+          className="h-[340px] md:h-[440px]"
         />
       </div>
-      <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="size-3.5 text-crimson" /> {locationNote(p)}
+      <p className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-[13px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <MapPin aria-hidden className="size-3.5 text-crimson" /> {locationNote(p)}
         </span>
         <a
           href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=14/${p.lat}/${p.lng}`}
@@ -605,15 +634,6 @@ const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-4 text-2xl text-ink">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 function Tag({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
   return (

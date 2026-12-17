@@ -10,7 +10,7 @@ import { getNdas } from "@/lib/nda";
 import { getProperties } from "@/lib/properties";
 import { findUserById } from "@/lib/users";
 
-export const metadata: Metadata = { title: "Shortlist | Knight Frank" };
+export const metadata: Metadata = { title: "Favourites | Knight Frank" };
 
 // The investor's shortlist. The saved ids live in this browser's storage, so
 // the server sends every listing this investor may see (confidential deals as
@@ -27,10 +27,10 @@ export default async function ShortlistPage() {
   return (
     <>
       <AppHeader user={user} />
-      <PageBar crumbs={[{ href: "/", label: "Overview" }, { label: "Shortlist" }]} />
+      <PageBar crumbs={[{ href: "/", label: "Overview" }, { label: "Favourites" }]} />
       <main className="flex-1 bg-white">
         <div className="mx-auto max-w-[1440px] px-5 py-12 md:px-8 xl:px-12">
-          <PageIntro eyebrow="Saved opportunities" title="Your shortlist">
+          <PageIntro eyebrow="Saved opportunities" title="Your favourites">
             Save a deal with the heart on any card. Pick two to four to compare them side by side.
           </PageIntro>
           <div className="mt-10">
