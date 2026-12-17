@@ -13,7 +13,7 @@ import { homeFor } from "@/lib/roles";
 export default async function PortalPage() {
   const user = await requireUser();
   const mandate = user.role === "investor" ? user.mandate : undefined;
-  const listings = toListings(getProperties(), user, await getNdas(user));
+  const listings = toListings(await getProperties(), user, await getNdas(user));
 
   const defaults = filterDefaultsFor(user);
 

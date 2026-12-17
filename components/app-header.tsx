@@ -25,6 +25,7 @@ const NAV: Record<User["role"], NavItem[]> = {
   ],
   admin: [
     { href: "/staff", label: "Overview" },
+    { href: "/staff/properties", label: "Properties" },
     { href: "/portal", label: "Opportunities" },
     { href: "/research", label: "Research" },
   ],

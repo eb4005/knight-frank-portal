@@ -17,11 +17,16 @@ const cookieName = (userId: string) => `kf_nda_${userId}`;
 export type NdaRecord = Record<string, string>;
 
 export async function getNdas(user: User): Promise<NdaRecord> {
-  const token = (await cookies()).get(cookieName(user.id))?.value;
+  return getNdasFor(user.id);
+}
+
+/** NDAs of any investor, by id (staff use this for the NDA register). */
+export async function getNdasFor(userId: string): Promise<NdaRecord> {
+  const token = (await cookies()).get(cookieName(userId))?.value;
   if (!token) return {};
   try {
     const { payload } = await jwtVerify(token, getKey(), { algorithms: ["HS256"] });
-    if (payload.sub !== user.id || typeof payload.ndas !== "object" || !payload.ndas) return {};
+    if (payload.sub !== userId || typeof payload.ndas !== "object" || !payload.ndas) return {};
     return payload.ndas as NdaRecord;
   } catch {
     return {}; // tampered or expired: treat as no NDAs
@@ -29,14 +34,24 @@ export async function getNdas(user: User): Promise<NdaRecord> {
 }
 
 export async function recordNda(user: User, propertyId: string) {
-  const ndas = { ...(await getNdas(user)), [propertyId]: new Date().toISOString() };
+  await writeNdas(user.id, { ...(await getNdas(user)), [propertyId]: new Date().toISOString() });
+}
+
+/** Staff withdraw an investor's access to a confidential deal. */
+export async function revokeNda(userId: string, propertyId: string) {
+  const ndas = await getNdasFor(userId);
+  delete ndas[propertyId];
+  await writeNdas(userId, ndas);
+}
+
+async function writeNdas(userId: string, ndas: NdaRecord) {
   const token = await new SignJWT({ ndas })
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(user.id)
+    .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime(`${NDA_DAYS}d`)
     .sign(getKey());
-  (await cookies()).set(cookieName(user.id), token, {
+  (await cookies()).set(cookieName(userId), token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

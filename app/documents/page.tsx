@@ -9,7 +9,7 @@ import { PageIntro } from "@/components/page-intro";
 import { placeName } from "@/components/property-card";
 import { requireUser } from "@/lib/auth";
 import { getNdas } from "@/lib/nda";
-import { getProperties, getProperty } from "@/lib/properties";
+import { getAllProperties } from "@/lib/properties";
 import { findUserById } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Documents | Knight Frank" };
@@ -24,15 +24,16 @@ export default async function DocumentsPage() {
   const ndas = await getNdas(user);
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;
 
+  const all = await getAllProperties();
   const signed = Object.entries(ndas)
-    .map(([id, at]) => ({ p: getProperty(id), at }))
+    .map(([id, at]) => ({ p: all.find((p) => p.id === id), at }))
     .filter((x) => x.p && x.p.status !== "archived")
     .sort((a, b) => b.at.localeCompare(a.at));
 
   // Only public deals here: the shortlist lives in the browser, and a locked
   // deal's name must never reach it.
   const publicDocs: Record<string, DocItem> = Object.fromEntries(
-    getProperties()
+    all
       .filter((p) => !p.confidential && p.status !== "archived")
       .map((p) => [p.id, { name: p.name, place: placeName(p), sample: p.isSample }]),
   );

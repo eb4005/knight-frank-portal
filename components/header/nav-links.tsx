@@ -14,6 +14,8 @@ export type NavItem = { href: string; label: string };
 function isActive(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
   if (href === "/portal") return pathname.startsWith("/portal") || pathname.startsWith("/property");
+  // Staff home covers the client pages; property management has its own item.
+  if (href === "/staff") return pathname === "/staff" || pathname.startsWith("/staff/clients");
   if (href === "/shortlist") return pathname.startsWith("/shortlist") || pathname.startsWith("/compare");
   return pathname.startsWith(href);
 }

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { track } from "./track";
 
 // Recently viewed properties, newest first, kept in this browser (per user).
-// Production: stored server-side, which also feeds the advisor's activity view.
+// Each visit is also sent to the server for the advisor's activity feed (lib/activity.ts).
 
 const MAX = 8;
 const key = (userId: string) => `kf_recent_${userId}`;
@@ -41,6 +42,7 @@ export function useRecent(userId: string) {
 /** Put on the property page: records the visit. Renders nothing. */
 export function RecordView({ userId, propertyId }: { userId: string; propertyId: string }) {
   useEffect(() => {
+    track("view", propertyId);
     try {
       const ids: string[] = JSON.parse(readRaw(userId));
       const next = [propertyId, ...ids.filter((id) => id !== propertyId)].slice(0, MAX);

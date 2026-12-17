@@ -29,7 +29,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   const raw = (await searchParams).ids;
   const ids = [...new Set((Array.isArray(raw) ? raw.join(",") : (raw ?? "")).split(",").filter(Boolean))];
 
-  const found = ids.map(getProperty).filter((p): p is Property => !!p && p.status !== "archived");
+  const found = (await Promise.all(ids.map(getProperty))).filter((p): p is Property => !!p && p.status !== "archived");
   const visible = found.filter((p) => canSeeDetails(user, p, ndas)).slice(0, MAX);
   const hidden = found.length - visible.length;
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;

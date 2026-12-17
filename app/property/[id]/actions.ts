@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { recordActivity, recordEnquiry } from "@/lib/activity";
 import { requireUser } from "@/lib/auth";
 import { recordNda } from "@/lib/nda";
 import { getProperty } from "@/lib/properties";
@@ -15,7 +16,7 @@ export type NdaState = { error?: string } | undefined;
 /** Sign the NDA for a confidential deal. In the demo it is approved at once. */
 export async function signNda(propertyId: string, _prev: NdaState, form: FormData): Promise<NdaState> {
   const user = await requireUser(["investor"]);
-  const p = getProperty(propertyId);
+  const p = await getProperty(propertyId);
   if (!p || !p.confidential) return { error: "This opportunity does not need an NDA." };
 
   const signature = String(form.get("signature") ?? "").trim();
@@ -27,6 +28,7 @@ export async function signNda(propertyId: string, _prev: NdaState, form: FormDat
   // Production: store the signed NDA with timestamp, IP and document version,
   // notify the advisor, and optionally wait for their approval.
   await recordNda(user, p.id);
+  await recordActivity(user.id, "nda", p.id);
   revalidatePath(`/property/${p.id}`);
   return undefined;
 }
@@ -45,7 +47,7 @@ export async function sendEnquiry(
   form: FormData,
 ): Promise<EnquiryState> {
   const user = await requireUser(["investor"]);
-  const p = getProperty(propertyId);
+  const p = await getProperty(propertyId);
   if (!p) return { ok: false, error: "This opportunity is no longer available." };
 
   const topics = form.getAll("topic").filter((t): t is (typeof TOPICS)[number] =>
@@ -60,8 +62,9 @@ export async function sendEnquiry(
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;
   const reference = `ENQ-${randomBytes(3).toString("hex").toUpperCase()}`;
 
-  // Demo: the enquiry is confirmed but not stored. Production (and Phase 9):
-  // save it, email the advisor, and show it in the staff activity feed.
+  // Saved for the advisor's enquiries list (lib/activity.ts). Production: also
+  // email the advisor.
+  await recordEnquiry(user.id, { ref: reference, propertyId: p.id, topics, message });
   return {
     ok: true,
     reference,

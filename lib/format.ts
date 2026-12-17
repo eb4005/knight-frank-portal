@@ -92,3 +92,20 @@ export function formatSize(p: Figures) {
   if (p.size != null) return formatArea(p.size);
   return null;
 }
+
+/** "12 minutes ago", "yesterday", "3 days ago"; older than two weeks → "4 Dec". */
+export function timeAgo(iso: string, now = Date.now()) {
+  const seconds = Math.round((Date.parse(iso) - now) / 1000);
+  const rtf = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+  const abs = Math.abs(seconds);
+  if (abs < 60) return "just now";
+  if (abs < 3600) return rtf.format(Math.round(seconds / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), "hour");
+  if (abs < 14 * 86_400) return rtf.format(Math.round(seconds / 86_400), "day");
+  return shortDate(iso);
+}
+
+/** "4 Dec 2026". */
+export function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}

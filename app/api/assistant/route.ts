@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     .map((t) => ({ role: t.role, text: t.text.slice(0, 1000) }));
   const current = typeof body.current === "string" ? body.current.replace(/^\?/, "").slice(0, 500) : "";
 
-  const listings = toListings(getProperties(), user, await getNdas(user));
+  const listings = toListings(await getProperties(), user, await getNdas(user));
   const result = await runAssistant({ message, current, history }, user, listings, filterDefaultsFor(user));
   return NextResponse.json(result);
 }

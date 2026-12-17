@@ -1,3 +1,4 @@
+import { recordActivity } from "@/lib/activity";
 import { getCurrentUser } from "@/lib/auth";
 import { buildImPdf } from "@/lib/im-pdf";
 import { canSeeDetails, getNdas } from "@/lib/nda";
@@ -10,7 +11,7 @@ export async function GET(req: Request, ctx: RouteContext<"/property/[id]/im">) 
   if (!user) return new Response("Please sign in", { status: 401 });
 
   const { id } = await ctx.params;
-  const p = getProperty(id);
+  const p = await getProperty(id);
   if (!p || p.status === "archived") return new Response("Not found", { status: 404 });
 
   const ndas = await getNdas(user);
@@ -18,6 +19,7 @@ export async function GET(req: Request, ctx: RouteContext<"/property/[id]/im">) 
     return new Response("An NDA is required for this document", { status: 403 });
   }
 
+  if (user.role === "investor") await recordActivity(user.id, "im", p.id);
   const pdf = await buildImPdf(p, user, {
     origin: new URL(req.url).origin,
     ndaSignedAt: ndas[p.id],

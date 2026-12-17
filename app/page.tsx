@@ -26,7 +26,7 @@ export default async function Overview() {
   const user = await requireUser(["investor"]);
   const m = user.mandate;
   const ndas = await getNdas(user);
-  const properties = getProperties();
+  const properties = await getProperties();
   // Confidential deals are reduced to locked teasers on the server.
   const listings = toListings(properties, user, ndas);
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;

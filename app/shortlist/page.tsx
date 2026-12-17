@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Shortlist | Knight Frank" };
 export default async function ShortlistPage() {
   const user = await requireUser(["investor"]);
   const listings = toListings(
-    getProperties().filter((p) => p.status !== "archived"),
+    await getProperties(),
     user,
     await getNdas(user),
   );

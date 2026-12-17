@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { track } from "./track";
 
 // The investor's shortlist, kept in this browser's local storage (per user).
-// Production: saved to the investor's profile so it follows them across devices
-// and their advisor can see it.
+// Each save / remove is also sent to the server, so the advisor sees it
+// (lib/activity.ts). Production: the shortlist itself lives on the profile too.
 
 const key = (userId: string) => `kf_shortlist_${userId}`;
 const listeners = new Set<() => void>();
@@ -43,12 +44,14 @@ export function useShortlist(userId: string) {
 
   const toggle = useCallback(
     (id: string) => {
-      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+      const removing = ids.includes(id);
+      const next = removing ? ids.filter((x) => x !== id) : [...ids, id];
       try {
         localStorage.setItem(key(userId), JSON.stringify(next));
       } catch {
         return;
       }
+      track(removing ? "unsave" : "save", id);
       listeners.forEach((l) => l());
     },
     [ids, userId],

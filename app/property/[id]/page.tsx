@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Check,
   Download,
@@ -48,7 +49,7 @@ type Enquire = (prev: EnquiryState, form: FormData) => Promise<EnquiryState>;
 
 export async function generateMetadata({ params }: PageProps<"/property/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const p = getProperty(id);
+  const p = await getProperty(id);
   const user = await getCurrentUser();
   if (!p || !user) return {};
   const unlocked = canSeeDetails(user, p, await getNdas(user));
@@ -56,11 +57,13 @@ export async function generateMetadata({ params }: PageProps<"/property/[id]">):
   return { title: `${unlocked ? p.name : "Off-market opportunity"} | Knight Frank` };
 }
 
-export default async function PropertyPage({ params }: PageProps<"/property/[id]">) {
+export default async function PropertyPage({ params, searchParams }: PageProps<"/property/[id]">) {
   const user = await requireUser();
   const { id } = await params;
-  const p = getProperty(id);
-  if (!p || p.status === "archived") notFound();
+  const justAdded = user.role === "admin" && (await searchParams).added === "1";
+  const p = await getProperty(id);
+  // Archived listings stay viewable for staff (to check before restoring).
+  if (!p || (p.status === "archived" && user.role === "investor")) notFound();
 
   const ndas = await getNdas(user);
   const unlocked = canSeeDetails(user, p, ndas);
@@ -83,6 +86,20 @@ export default async function PropertyPage({ params }: PageProps<"/property/[id]
       <main className="flex-1 bg-white">
         {user.role === "investor" && unlocked && <RecordView userId={user.id} propertyId={p.id} />}
         <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-6 md:px-8 xl:px-12">
+          {justAdded && (
+            <p role="status" className="mb-2 rounded-panel border border-crimson/30 bg-white px-5 py-3 text-sm text-ink">
+              Published. This is the listing as investors see it
+              {p.confidential ? " after signing the NDA (until then they see a locked card)" : ""}.{" "}
+              <Link href="/staff/properties" className="underline underline-offset-4 hover:text-crimson">
+                Manage properties
+              </Link>
+            </p>
+          )}
+          {p.status === "archived" && (
+            <p role="status" className="mb-2 rounded-panel border border-line bg-warm-2 px-5 py-3 text-sm text-ink">
+              Archived: hidden from investors. Restore it under Manage properties.
+            </p>
+          )}
           {unlocked ? (
             <FullDetail p={p} user={user} advisor={advisor} ndaSignedAt={ndas[p.id]} enquire={enquire} />
           ) : (
@@ -163,7 +180,9 @@ function FullDetail({
     ["Occupancy", p.occupancy ? `${p.occupancy}%` : undefined],
     ["WAULT", p.wault ? `${p.wault} years` : undefined],
     ["Tenants", p.tenants],
-    p.source
+    p.addedBy
+      ? ["Source", `Added by ${p.addedBy.name}, ${longDate(p.addedBy.at)}${p.addedBy.document ? `, from ${p.addedBy.document}` : ""}`]
+      : p.source
       ? ["Source", `KF Private Office tracker, Oct 2024, p. ${p.source.page}${p.source.alsoOnPage ? ` and ${p.source.alsoOnPage}` : ""}`]
       : ["Listed", longDate(p.listedAt)],
   ];
@@ -281,7 +300,13 @@ function FullDetail({
       </div>
 
       <p className="mt-14 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-        {p.isSample ? (
+        {p.addedBy ? (
+          <>
+            Added through the admin&rsquo;s &ldquo;Add property&rdquo; form: figures as entered and
+            reviewed by Knight Frank staff. Shown as sample data in the prototype; the photo is a
+            library image and does not show the asset.
+          </>
+        ) : p.isSample ? (
           <>
             Sample data: a fictional opportunity for the prototype. Photos are illustrative
             stock images and do not show the asset.

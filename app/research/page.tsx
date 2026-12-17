@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Research | Knight Frank" };
 export default async function ResearchPage() {
   const user = await requireUser();
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;
-  const tracker = getProperties().filter((p) => !p.isSample && p.status !== "archived").length;
+  const tracker = (await getProperties()).filter((p) => !p.isSample && p.status !== "archived").length;
 
   const next = [
     {

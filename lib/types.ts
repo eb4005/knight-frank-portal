@@ -84,6 +84,8 @@ export type Property = {
   /** Real listings: where the figures come from. */
   source?: { document: string; page: number; alsoOnPage?: number };
   listedAt: string;
+  /** Listings added through the admin's "Add property" form. */
+  addedBy?: { name: string; at: string; document?: string };
 };
 
 /** An investor's stated preferences: drives recommendations and "fits your mandate" notes. */

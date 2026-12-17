@@ -22,7 +22,7 @@ export type SearchItem = {
  * locked card: their name, city and figures never reach the browser.
  */
 export async function buildSearchIndex(user: User): Promise<SearchItem[]> {
-  const listings = toListings(getProperties(), user, await getNdas(user));
+  const listings = toListings(await getProperties(), user, await getNdas(user));
   return listings.map((l) => {
     if (l.locked) {
       const t = l.teaser;

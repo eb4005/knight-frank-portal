@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Sign in | Knight Frank Capital Acces
 
 // Sign-in: a full-screen property photo with a slow zoom, the pitch and three
 // live figures on the left, and a floating sign-in panel on the right.
-export default function LoginPage() {
+export default async function LoginPage() {
   const stats = [
-    { value: getProperties().length, label: "Live opportunities" },
+    { value: (await getProperties()).length, label: "Live opportunities" },
     { value: REGIONS.length, label: "Global regions" },
     { value: ASSET_CLASSES.length, label: "Asset classes" },
   ];
