@@ -37,10 +37,12 @@ export function LocationMap({
       if (cancelled) return;
       const zoom = precision === "postcode" || precision === "street" ? 15 : 13;
       map = L.map(el, { scrollWheelZoom: false, zoomControl: true, attributionControl: true }).setView([lat, lng], zoom);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
+      // Esri World Street Map: colour, with English place names from world zoom down
+      // (no key needed for a prototype; production needs an Esri/ArcGIS licence).
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 18,
         className: "kf-map-tiles", // styled in globals.css
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: "Tiles &copy; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors",
       }).addTo(map);
       // A drawn pin (no image files), in brand crimson.
       const icon = L.divIcon({

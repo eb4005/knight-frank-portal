@@ -1,8 +1,8 @@
 "use client";
 
-import { LayoutGrid, List, Lock, Map as MapIcon, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, List, Lock, Map as MapIcon, PanelLeftClose, PanelLeftOpen, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { ListingCard } from "@/components/property-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +53,7 @@ export function Portal({
 }) {
   const { filters: f, update } = useFilters(defaults);
   const view = parseView(useSearchParams().get("view"));
+  const [filtersHidden, setFiltersHidden] = useFiltersHidden();
 
   const all = useMemo(() => applyFilters(listings, { ...f, limit: undefined }), [listings, f]);
   const results = f.limit ? all.slice(0, f.limit) : all;
@@ -74,7 +75,13 @@ export function Portal({
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-10 px-5 md:px-8 xl:px-12">
       {/* Desktop: filters stay in view while the results scroll (68px = header height). */}
-      <aside className="sticky top-[68px] -ml-2.5 hidden h-[calc(100dvh-68px)] w-[17.25rem] shrink-0 overflow-y-auto py-8 pl-2.5 pr-1 lg:block">
+      <aside
+        id="filter-sidebar"
+        className={cn(
+          "sticky top-[68px] -ml-2.5 hidden h-[calc(100dvh-68px)] w-[17.25rem] shrink-0 overflow-y-auto py-8 pl-2.5 pr-1",
+          !filtersHidden && "lg:block",
+        )}
+      >
         {panel}
       </aside>
 
@@ -95,6 +102,20 @@ export function Portal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Desktop: hide the filter column to give the results the full width (remembered). */}
+            <Button
+              variant="outline"
+              className="hidden lg:inline-flex"
+              aria-controls="filter-sidebar"
+              aria-expanded={!filtersHidden}
+              onClick={() => setFiltersHidden(!filtersHidden)}
+            >
+              {filtersHidden ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+              {filtersHidden ? "Show filters" : "Hide filters"}
+              {filtersHidden && chips.length > 0 && (
+                <span className="ml-0.5 rounded-full bg-ink px-1.5 text-[11px] text-white">{chips.length}</span>
+              )}
+            </Button>
             <ViewSwitch view={view} />
             {/* Mobile and tablet: the same filters in a slide-over panel. */}
             <Sheet>
@@ -151,7 +172,7 @@ export function Portal({
         ) : view === "list" ? (
           <ResultsList results={results} userId={userId} />
         ) : (
-          <div className="kf-results-grid mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={cn("kf-results-grid mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3", filtersHidden && "lg:grid-cols-3 xl:grid-cols-4")}>
             {results.map((l, i) => (
               <ListingCard key={listingId(l)} listing={l} priority={i < 3} userId={userId} />
             ))}
@@ -346,4 +367,35 @@ function EmptyState({ onClear }: { onClear: () => void }) {
       </Button>
     </div>
   );
+}
+
+// ─── Filter column shown or hidden (desktop), remembered in this browser ─────
+
+const FILTERS_KEY = "kf_filters_hidden";
+const filterListeners = new Set<() => void>();
+
+function useFiltersHidden() {
+  const hidden = useSyncExternalStore(
+    (l) => {
+      filterListeners.add(l);
+      return () => filterListeners.delete(l);
+    },
+    () => {
+      try {
+        return localStorage.getItem(FILTERS_KEY) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const set = (v: boolean) => {
+    try {
+      localStorage.setItem(FILTERS_KEY, v ? "1" : "0");
+    } catch {
+      /* storage blocked: only this page view changes */
+    }
+    filterListeners.forEach((l) => l());
+  };
+  return [hidden, set] as const;
 }

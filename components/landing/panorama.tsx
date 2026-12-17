@@ -75,6 +75,7 @@ export function Panorama({ markets, initial }: { markets: Market[]; initial: Reg
               fill
               priority={m.id === initial}
               loading={m.id === initial ? undefined : "eager"}
+              quality={90}
               sizes="(min-width: 1440px) 1344px, 100vw"
               data-scene={m.id}
               className={cn(

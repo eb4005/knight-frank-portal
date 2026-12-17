@@ -192,3 +192,12 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 - **"Shortlist" is now "Favourites"** in every label, the page address (`/favourites`; the old `/shortlist` redirects), the staff activity feed and the assistant's wording. The saved data and code names are unchanged, so nobody loses their saved deals.
 - **Testing:** a new browser test (46/46) covers the sign-in card and disclosure, all 8 markets against the portal, asset-class switching, hover, keyboard, touch, reduced motion, each investor's starting region, phone layout (44px+ rows, no sideways scroll), the property page and the Favourites redirect. Screenshots were reviewed at 1440, 1366, 768 and 390px. All earlier suites pass after their wording was updated (staff 49, detail 27, portal 18, redesign 28, views 21, assistant UI 12, saved-deals chat 11, call requests 16).
 
+### Design round 2 (2026-12-17, Edwin's list)
+- **Sharper photos:** the eight region photos replaced with 2560 × 950 versions (same file names); the Overview and sign-in photos are served at quality 90 (`images.qualities` in next.config.ts) instead of the default 75.
+- **Sign-in:** the original pitch text and the three live figures are back on the left; the London photo and the card stay.
+- **Overview:** the "Ask Capital Access" box and the Favourites strip were removed (both duplicated the header search and the Favourites page).
+- **Immersive cards** for the Overview's mandate matches only (`components/immersive-card.tsx`): the photo fills the card and fades to charcoal, with white type, price and yield in two columns and income · size · tenure in a quieter row. Locked deals keep the blurred image and padlock. Portal, Favourites and Compare cards are unchanged; Edwin and I kept the portal on the plainer cards because it is for scanning and comparing many deals.
+- **List view thumbnails:** a small photo per row; locked deals show a blurred photo with a padlock.
+- **Hide/show filters** (desktop): the results take the full width (four cards per row); the choice is remembered in the browser.
+- **Maps with English place names:** both maps now use Esri's World Street Map tiles (colour, English labels from world zoom). Pins name their place on hover ("Name · City, Country"), groups name the cities, padlock markers say the region. CARTO's free tiles were tried first but now need an API key. Production would need an Esri/ArcGIS licence.
+

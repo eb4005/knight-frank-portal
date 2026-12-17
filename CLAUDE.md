@@ -160,7 +160,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 - Generous white space, disciplined grid, data-first cards (yield, price and income large; text minimal).
 - **Panorama design (adopted 2026-12-17, replaces the globe):** sign-in on a full-screen London photo with a white card on the right (435px, 26px radius; demo accounts in a collapsed "Demo accounts" disclosure, `KF_DEMO_MODE=off` hides them). Overview: one wide photo per region (`public/images/capital-access`, mapped by name in `lib/region-images.ts`), "Global markets" overlaid on the right of the photo, 420ms crossfade, reduced motion respected, asset-class menu applies to counts and links. Photos are illustrative AI-generated scenes, labelled as such. No globe anywhere; `globe.gl` removed.
 - **Property page (2026-12-17, Edwin's request):** laid out like Knight Frank's own property pages (photos left, title/price/facts and the advisor cards right, key-figure row, grey "about" band, highlights, "Additional information" accordion, full-width colour map, slim sticky bar on scroll). The mandate, advisor and documents cards keep their look.
-- **Maps are in colour** (Edwin: no black-and-white maps).
+- **Maps are in colour with English place names** (Edwin): Esri World Street Map tiles on both maps.
 - Inside the portal: a compact region switcher in the filter bar.
 - Subtle motion elsewhere (Framer Motion): fades, layout transitions. Respect `prefers-reduced-motion`.
 - Label any fictional data or stock images as **"Sample data"**.

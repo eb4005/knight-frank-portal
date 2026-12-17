@@ -3,12 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
-import { FavouritesStrip } from "@/components/dashboard/favourites-strip";
 import { MandateEditor } from "@/components/dashboard/mandate-editor";
-import { OverviewAsk } from "@/components/dashboard/overview-ask";
 import { RecentlyViewed, type RecentItem } from "@/components/dashboard/recently-viewed";
 import { Panorama, type Market } from "@/components/landing/panorama";
-import { ListingCard } from "@/components/property-card";
+import { ImmersiveListingCard } from "@/components/immersive-card";
 import { requireUser } from "@/lib/auth";
 import { formatYield } from "@/lib/format";
 import { listingId, type Listing } from "@/lib/filters";
@@ -22,8 +20,8 @@ import type { Mandate, Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 
 // Investor Overview ("Panorama" design): greeting and mandate, the panoramic
-// market directory with an asset-class menu, the assistant search box, then
-// recommendations, favourites, asset classes and recently viewed.
+// market directory with an asset-class menu, then recommendations (Immersive
+// cards), asset classes and recently viewed.
 export default async function Overview() {
   const user = await requireUser(["investor"]);
   const m = user.mandate;
@@ -102,8 +100,6 @@ export default async function Overview() {
           {/* ── Panorama: global markets ── */}
           <Panorama markets={markets} initial={m?.regions[0] ?? "europe"} />
 
-          {/* ── Conversational search ── */}
-          <OverviewAsk userId={user.id} />
         </div>
 
         {/* ── Mandate matches ── */}
@@ -114,23 +110,13 @@ export default async function Overview() {
                 View all matches
               </Link>
             </SectionHead>
-            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+            <div data-overview-recommendations className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
               {recommended.map((l, i) => (
-                <ListingCard key={listingId(l)} listing={l} priority={i < 2} userId={user.id} />
+                <ImmersiveListingCard key={listingId(l)} listing={l} priority={i < 2} userId={user.id} />
               ))}
             </div>
           </section>
         )}
-
-        {/* ── Favourites ── */}
-        <section className="mx-auto max-w-[1440px] px-5 pt-14 md:px-8 xl:px-12">
-          <SectionHead eyebrow="Saved by you" title="Favourites" small>
-            <Link href="/favourites" className="border-b border-crimson pb-0.5 text-sm font-medium text-ink">
-              Open favourites
-            </Link>
-          </SectionHead>
-          <FavouritesStrip userId={user.id} items={items} />
-        </section>
 
         {/* ── Asset classes: one large tile and four small ── */}
         <section className="mx-auto max-w-[1440px] px-5 py-14 md:px-8 xl:px-12">

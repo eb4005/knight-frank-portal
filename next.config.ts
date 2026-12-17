@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/shortlist", destination: "/favourites", permanent: false }];
   },
+  // 75 is the default; 90 keeps the Overview and sign-in photos sharp.
+  images: { qualities: [75, 90] },
   // Cache Components / Partial Prefetching are left off on purpose: every page in this
   // portal is per-user (login cookie), and the classic rendering model is simpler to
   // reason about and explain for a prototype.

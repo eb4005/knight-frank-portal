@@ -36,10 +36,12 @@ export function ResultsMap({ results }: { results: Listing[] }) {
       const L = (await import("leaflet")).default;
       if (cancelled) return;
       const map = L.map(node, { scrollWheelZoom: false, worldCopyJump: true, minZoom: 2 }).setView([30, 10], 2);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      // Esri World Street Map: colour, with English place names from world zoom down
+      // (no key needed for a prototype; production needs an Esri/ArcGIS licence).
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
         className: "kf-map-tiles",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: "Tiles &copy; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors",
       }).addTo(map);
       // The wheel zooms only after the map is clicked, so the page still scrolls past it.
       map.on("click focus", () => map.scrollWheelZoom.enable());
@@ -78,17 +80,22 @@ export function ResultsMap({ results }: { results: Listing[] }) {
         if (group.length === 1) {
           const p = group[0].listing as Extract<Listing, { locked: false }>;
           L.marker([group[0].lat, group[0].lng], { icon: pinIcon(L), title: p.property.name, riseOnHover: true })
+            .bindTooltip(`${p.property.name} · ${placeName(p.property)}`, { direction: "top", offset: [0, -12] })
             .on("click", () => setSelected({ title: placeName(p.property), items: [p] }))
             .addTo(layer);
           continue;
         }
         const bounds = L.latLngBounds(group.map((g) => [g.lat, g.lng] as [number, number]));
         const samePlace = bounds.getNorthEast().distanceTo(bounds.getSouthWest()) < 50;
+        // Name the places in a group: "London, Manchester +3 more · 53 opportunities".
+        const places = [...new Set(group.map((g) => (g.listing.locked ? "" : g.listing.property.city)).filter(Boolean))];
+        const placeText = places.length > 2 ? `${places.slice(0, 2).join(", ")} +${places.length - 2} more` : places.join(", ");
         L.marker(bounds.getCenter(), {
           icon: countIcon(L, group.length),
           title: `${group.length} opportunities here: click to ${samePlace ? "list them" : "zoom in"}`,
           riseOnHover: true,
         })
+          .bindTooltip(`${placeText} · ${group.length} opportunities`, { direction: "top", offset: [0, -12] })
           .on("click", () => {
             if (samePlace || map.getZoom() >= map.getMaxZoom()) {
               setSelected({ title: `${group.length} opportunities`, items: group.map((g) => g.listing) });
@@ -103,6 +110,7 @@ export function ResultsMap({ results }: { results: Listing[] }) {
           riseOnHover: true,
           zIndexOffset: 500,
         })
+          .bindTooltip(`${regionLabel(g.region)} · ${g.items.length} confidential (NDA)`, { direction: "top", offset: [0, -12] })
           .on("click", () =>
             setSelected({
               title: `Confidential in ${regionLabel(g.region)}`,
