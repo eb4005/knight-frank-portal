@@ -5,16 +5,16 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 ## Session log
 | Date | Hours | What was done | AI tools used |
 |---|---|---|---|
-| 2026-12-16 | (fill in) | Read brief, planned approach, decided roles and demo logins, created repo | Claude Code (planning, brief analysis) |
-| 2026-12-16 | (fill in) | Phases 1–4: scaffold, Vercel, auth + demo logins, sample dataset + images, globe landing page with recommendations | Claude Code (code, data generation, browser testing) |
-| 2026-12-16 | (fill in) | Phase 5: listings portal with filter panel, URL filter state, confidential teasers | Claude Code (code, browser testing) |
-| 2026-12-16 | (fill in) | Phase 6: property detail page, NDA unlock, IM PDF download, enquiry, save | Claude Code (code, browser testing) |
-| 2026-12-16 | (fill in) | Real Knight Frank dataset: transcribed and cleaned the 23-page UK tracker, photos, geocoding, import script, nullable figures in the app | Claude Code (PDF reading and transcription, photo extraction with PyMuPDF, import script, browser testing) |
-| 2026-12-16/17 | (fill in) | "Capital Access" redesign from Knight Frank's logo and Edwin's mockup: brand tokens, new sign-in, Overview dashboard with mandate editing, global header with ⌘K search, new cards, Leaflet map, new Shortlist / Compare / Documents / Research pages, restyled staff page | Claude Code (code, design implementation from the HTML mockup, browser testing of every route and role) |
-| 2026-12-17 | (fill in) | Phase 7: AI assistant (Groq for now), built-in fallback parser, chat panel, follow-ups, compare from chat | Claude Code (code, prompt design, browser and API testing) |
-| 2026-12-17 | (fill in) | Phase 8: staff area: advisor activity feed, enquiries inbox, NDA register, client pages; admin property management and Add property with AI pre-fill from a PDF | Claude Code (code, extraction prompt, sample brochure, browser testing) |
-| 2026-12-17 | (fill in) | Portal views: Cards / List / Map switch; map with grouped pins and region-level padlocks for confidential deals | Claude Code (code, browser testing) |
-| 2026-12-17 | (fill in) | Design round 1: Panorama sign-in and Overview (Edwin's approved design pack), Knight Frank-style property page, colour maps, "Shortlist" renamed "Favourites" | Claude Code (code, design implementation from the reference pack, browser testing at four screen widths) |
+| 2026-12-16 | – | Read brief, planned approach, decided roles and demo logins, created repo | Claude Code (planning, brief analysis) |
+| 2026-12-16 | – | Phases 1–4: scaffold, Vercel, auth + demo logins, sample dataset + images, globe landing page with recommendations | Claude Code (code, data generation, browser testing) |
+| 2026-12-16 | – | Phase 5: listings portal with filter panel, URL filter state, confidential teasers | Claude Code (code, browser testing) |
+| 2026-12-16 | – | Phase 6: property detail page, NDA unlock, IM PDF download, enquiry, save | Claude Code (code, browser testing) |
+| 2026-12-16 | – | Real Knight Frank dataset: transcribed and cleaned the 23-page UK tracker, photos, geocoding, import script, nullable figures in the app | Claude Code (PDF reading and transcription, photo extraction with PyMuPDF, import script, browser testing) |
+| 2026-12-16/17 | – | "Capital Access" redesign from Knight Frank's logo and Edwin's mockup: brand tokens, new sign-in, Overview dashboard with mandate editing, global header with ⌘K search, new cards, Leaflet map, new Shortlist / Compare / Documents / Research pages, restyled staff page | Claude Code (code, design implementation from the HTML mockup, browser testing of every route and role) |
+| 2026-12-17 | – | Phase 7: AI assistant (Groq for now), built-in fallback parser, chat panel, follow-ups, compare from chat | Claude Code (code, prompt design, browser and API testing) |
+| 2026-12-17 | – | Phase 8: staff area: advisor activity feed, enquiries inbox, NDA register, client pages; admin property management and Add property with AI pre-fill from a PDF | Claude Code (code, extraction prompt, sample brochure, browser testing) |
+| 2026-12-17 | – | Portal views: Cards / List / Map switch; map with grouped pins and region-level padlocks for confidential deals | Claude Code (code, browser testing) |
+| 2026-12-17 | – | Design round 1: Panorama sign-in and Overview (Edwin's approved design pack), Knight Frank-style property page, colour maps, "Shortlist" renamed "Favourites" | Claude Code (code, design implementation from the reference pack, browser testing at four screen widths) |
 
 ## Decisions
 - **Demo logins:** `user1–3@demo.com` (investors), `advisor@demo.com`, `admin@demo.com`; password `demo123`.
@@ -362,4 +362,4 @@ Decided by Edwin: keep the custom TypeScript pipeline and Claude Sonnet 5.5 (low
 - Every feature was run through again in a real browser for all three roles with the AI key removed, so no AI credit was used.
 - **Found and fixed:** the top bar was too wide at 1024px for everyone (small laptops, tablets held sideways), and at 1280px for staff. The search box now becomes an icon between 1024 and 1279px and is narrower up to 1359px, and the menu links sit closer together.
 - All pages were then checked for sideways scrolling and cut-off text at 360, 390, 768, 820, 1024, 1100, 1180, 1279, 1280 and 1366px. The main investor journey was also completed by touch at phone (390px) and tablet (820px) size. This was browser simulation: a real phone and Safari still need a check.
-- README rewritten. The technical note is `docs/technical-note.pdf`, made from `docs/technical-note.html`; it must stay on one page. The hours still need adding.
+- README rewritten. The technical note is `docs/technical-note.pdf`, made from `docs/technical-note.html`; it must stay on one page. Total time: about 25 hours, 16 to 18 December 2026 (Edwin's estimate; not logged per session).
