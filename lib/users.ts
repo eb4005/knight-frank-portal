@@ -52,6 +52,11 @@ export function listDemoAccounts() {
 
 export type DemoAccount = ReturnType<typeof listDemoAccounts>[number];
 
+/** Every account, for the admin's User access page. */
+export function listUsers(): User[] {
+  return users.map(toUser);
+}
+
 export function listClientsOf(advisorId: string): User[] {
   return users.filter((u) => u.advisorId === advisorId).map(toUser);
 }

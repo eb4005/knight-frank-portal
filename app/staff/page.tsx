@@ -1,35 +1,43 @@
-import { Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/app-footer";
+import { AdminOverview } from "@/components/admin/admin-overview";
 import { AppHeader } from "@/components/app-header";
 import { AdvisorRequestActions } from "@/components/meetings/meeting-forms";
 import { ActivityBars, AttentionList, InvestorTable, PANEL, StatLink } from "@/components/staff/dashboard-ui";
-import { Stat } from "@/components/staff/staff-ui";
-import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
-import { getCatalogue } from "@/lib/catalogue";
 import { shortDate } from "@/lib/format";
 import { meetingGroup } from "@/lib/meetings";
-import { getAllProperties } from "@/lib/properties";
 import { ROLE_LABEL } from "@/lib/roles";
 import { clientFiles, earliestRecord, METRICS, type Metric, metricFor, needsAttention, parseRange, propertyIndex } from "@/lib/staff-data";
 import { ASSET_CLASS_IMAGE, assetClassLabel } from "@/lib/taxonomy";
 import { bothZones } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-// Staff home (advisor + admin). A featured meeting request when one is waiting,
+// Staff home. Admins get their own overview (components/admin/admin-overview.tsx);
+// this page is the advisor's: a featured meeting request when one is waiting,
 // current totals, activity by investor over 7/30/90 days, what needs attention,
 // and the investor directory. Everything is worked out from recorded records
 // (the "Sample" examples are shown in feeds but never counted).
 export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
   const user = await requireUser(["advisor", "admin"]);
-  const admin = user.role === "admin";
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const metric = (METRICS.some((m) => m.id === sp.metric) ? sp.metric : "views") as Metric;
   const query = typeof sp.q === "string" ? sp.q : "";
   const [files, properties] = await Promise.all([clientFiles(user), propertyIndex()]);
+
+  if (user.role === "admin") {
+    return (
+      <>
+        <AppHeader user={user} />
+        <main className="flex-1 bg-[#faf9f6]">
+          <AdminOverview user={user} files={files} properties={properties} metric={metric} range={range} query={query} />
+        </main>
+        <AppFooter />
+      </>
+    );
+  }
 
   const open = files.reduce((s, f) => s + metricFor(f, "enquiries", range), 0);
   const toConfirm = files.reduce((s, f) => s + f.ndas.filter((n) => !n.confirmedAt).length, 0);
@@ -49,27 +57,12 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Knight Frank / {ROLE_LABEL[user.role]}</p>
-              <h1 className="mt-2 text-[36px] leading-tight text-ink md:text-[42px]">{admin ? "Platform overview" : `Welcome back, ${first}.`}</h1>
+              <h1 className="mt-2 text-[36px] leading-tight text-ink md:text-[42px]">Welcome back, {first}.</h1>
             </div>
-            {admin ? (
-              <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="lg" className="px-4">
-                  <Link href="/staff/properties">Manage properties</Link>
-                </Button>
-                <Button asChild size="lg" className="px-4">
-                  <Link href="/staff/properties/new">
-                    <Plus /> Add property
-                  </Link>
-                </Button>
-              </div>
-            ) : (
-              <p className="text-[13px] text-muted-foreground">
-                {since ? `Recorded on this browser since ${shortDate(since)}` : "No activity recorded on this browser yet"}
-              </p>
-            )}
+            <p className="text-[13px] text-muted-foreground">
+              {since ? `Recorded on this browser since ${shortDate(since)}` : "No activity recorded on this browser yet"}
+            </p>
           </div>
-
-          {admin && <PlatformSummary />}
 
           {/* ── Featured meeting request ── */}
           {featured && (() => {
@@ -103,7 +96,7 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
                   <p className="mt-3 text-[15px] font-medium tabular-nums text-ink">{bothZones(featured.m.start, featured.m.tz)}</p>
                   {featured.m.log[0]?.message && <p className="mt-2 text-[14px] text-muted-foreground">&ldquo;{featured.m.log[0].message}&rdquo;</p>}
                   <div className="mt-5">
-                    {user.role === "advisor" && user.id === featured.m.advisorId ? (
+                    {user.id === featured.m.advisorId ? (
                       <AdvisorRequestActions investorId={featured.client.id} id={featured.m.id} version={featured.m.version} firstName={featured.client.name.split(" ")[0]} />
                     ) : (
                       <p className="text-[13px] text-muted-foreground">Waiting for the assigned advisor.</p>
@@ -119,7 +112,7 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
 
           {/* ── Current totals ── */}
           <section aria-label="Totals" className={cn(PANEL, "mt-6 grid grid-cols-2 divide-line max-lg:[&>*:nth-child(n+3)]:border-t lg:grid-cols-4 [&>*:not(:first-child)]:border-l")}>
-            <StatLink label={admin ? "Investors" : "Assigned investors"} value={files.length} note="View directory" href="/staff/investors" />
+            <StatLink label="Assigned investors" value={files.length} note="View directory" href="/staff/investors" />
             <StatLink label="Open enquiries" value={open} note="Awaiting follow-up" href="/staff/enquiries?status=open" alert />
             <StatLink label="NDA confirmations" value={toConfirm} note="Pending review" href="/staff/enquiries#ndas" alert />
             <StatLink label="Property views" value={views7} note="Last 7 days" href="/staff/audit?type=view&range=7" />
@@ -154,19 +147,5 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
       </main>
       <AppFooter />
     </>
-  );
-}
-
-/** Admin only: the state of the listings. */
-async function PlatformSummary() {
-  const [all, { added }] = await Promise.all([getAllProperties(), getCatalogue()]);
-  const live = all.filter((p) => p.status !== "archived");
-  return (
-    <section aria-label="Listings" className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat label="Live listings" value={live.length} note={`${live.filter((p) => p.status === "under-offer").length} under offer`} />
-      <Stat label="Off-market" value={live.filter((p) => p.confidential).length} note="NDA required" />
-      <Stat label="Added by admin" value={added.length} note="Through Add property" />
-      <Stat label="Archived" value={all.length - live.length} note="Hidden from investors" />
-    </section>
   );
 }

@@ -48,7 +48,8 @@ import type { Mandate, Property, User } from "@/lib/types";
 import { homeFor } from "@/lib/roles";
 import { findUserById } from "@/lib/users";
 import { cn } from "@/lib/utils";
-import { type EnquiryState, sendEnquiry, signNda } from "./actions";
+import type { EnquiryState } from "@/lib/enquiries";
+import { sendEnquiry, signNda } from "./actions";
 
 // The property page. Access is decided here on the server: an investor sees a
 // confidential deal's details only after signing its NDA.

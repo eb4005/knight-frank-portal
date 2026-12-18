@@ -1,101 +1,82 @@
-import { Download, FileSignature, FileText } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Image from "next/image";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
-import { type DocItem, ShortlistDocuments } from "@/components/documents/shortlist-documents";
+import { DocumentLibrary, type DocProperty, type DocTab } from "@/components/documents/document-library";
 import { PageBar } from "@/components/page-bar";
-import { PageIntro } from "@/components/page-intro";
 import { placeName } from "@/components/property-card";
 import { requireUser } from "@/lib/auth";
+import { formatPrice, formatSize, formatYieldOf, priceLabel, shortDate } from "@/lib/format";
 import { getNdas } from "@/lib/nda";
-import { getAllProperties } from "@/lib/properties";
+import { getProperties } from "@/lib/properties";
+import { regionImage } from "@/lib/region-images";
+import type { Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Documents | Knight Frank" };
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const toDoc = (p: Property, signedAt?: string): DocProperty => ({
+  id: p.id,
+  name: p.name,
+  place: placeName(p),
+  image: p.images[0],
+  figures: [
+    [priceLabel(p), formatPrice(p)],
+    ["Yield", formatYieldOf(p)],
+    ["Size", formatSize(p) ?? "Not stated"],
+  ],
+  ...(signedAt ? { signedAt, signedLabel: shortDate(signedAt) } : {}),
+});
 
-// The investor's paperwork in one place: NDAs they have signed (with the IM each
-// one unlocked), and the IMs for deals on their shortlist.
-export default async function DocumentsPage() {
+// The investor's document library: NDAs they have signed and the IMs they can open.
+export default async function DocumentsPage({ searchParams }: PageProps<"/documents">) {
   const user = await requireUser(["investor"]);
-  const ndas = await getNdas(user);
+  const [ndas, live, sp] = await Promise.all([getNdas(user), getProperties(), searchParams]);
   const advisor = user.advisorId ? findUserById(user.advisorId) : null;
+  const tab: DocTab = sp.tab === "ndas" || sp.tab === "ims" ? sp.tab : "all";
 
-  const all = await getAllProperties();
-  const signed = Object.entries(ndas)
-    .map(([id, at]) => ({ p: all.find((p) => p.id === id), at }))
-    .filter((x) => x.p && x.p.status !== "archived")
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const signed = live
+    .filter((p) => p.confidential && Object.hasOwn(ndas, p.id))
+    .map((p) => toDoc(p, ndas[p.id]))
+    .sort((a, b) => b.signedAt!.localeCompare(a.signedAt!));
 
   // Only public deals here: the shortlist lives in the browser, and a locked
   // deal's name must never reach it.
-  const publicDocs: Record<string, DocItem> = Object.fromEntries(
-    all
-      .filter((p) => !p.confidential && p.status !== "archived")
-      .map((p) => [p.id, { name: p.name, place: placeName(p), sample: p.isSample }]),
-  );
+  const publicDocs = Object.fromEntries(live.filter((p) => !p.confidential).map((p) => [p.id, toDoc(p)]));
 
   return (
     <>
       <AppHeader user={user} />
       <PageBar crumbs={[{ href: "/", label: "Overview" }, { label: "Documents" }]} />
-      <main className="flex-1 bg-white">
-        <div className="mx-auto max-w-[1440px] px-5 py-12 md:px-8 xl:px-12">
-          <PageIntro eyebrow="Your paperwork" title="Documents">
-            Signed NDAs and Information Memoranda. In production these would come from Knight
-            Frank&rsquo;s data room, with an audit trail of every download.
-          </PageIntro>
-
-          <section className="mt-12">
-            <h2 className="text-2xl text-ink">Signed NDAs</h2>
-            {signed.length ? (
-              <ul className="mt-5 divide-y divide-line rounded-panel border border-line">
-                {signed.map(({ p, at }) => (
-                  <li key={p!.id} className="flex flex-wrap items-center gap-4 p-4 sm:px-5">
-                    <FileSignature className="size-5 shrink-0 text-crimson" />
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/property/${p!.id}`} className="font-medium text-ink hover:text-crimson">
-                        {p!.name}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">
-                        {placeName(p!)} · NDA signed {date(at)}
-                      </p>
-                    </div>
-                    <ImLink id={p!.id} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-5 rounded-panel border border-dashed border-border px-5 py-6 text-sm text-muted-foreground">
-                No NDAs yet. Confidential deals show a lock; signing the NDA unlocks the details and the IM.
-              </p>
-            )}
-          </section>
-
-          <section className="mt-14">
-            <h2 className="text-2xl text-ink">Information Memoranda for your favourites</h2>
-            <div className="mt-5">
-              <ShortlistDocuments userId={user.id} items={publicDocs} />
+      <main className="flex-1 bg-[#faf9f6]">
+        <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-8 md:px-8 xl:px-12">
+          <div className="relative flex min-h-[180px] items-end overflow-hidden rounded-[6px] bg-ink">
+            <Image
+              src={regionImage(user.mandate?.regions[0] ?? "uk")}
+              alt=""
+              fill
+              priority
+              quality={90}
+              sizes="(min-width: 1440px) 1344px, 100vw"
+              className="object-cover object-[50%_45%]"
+            />
+            <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,22,20,0.82),rgba(20,22,20,0.5)_45%,rgba(20,22,20,0.05)_85%)]" />
+            <div className="relative p-6 text-white md:px-9 md:py-8">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/85">Private client services / {user.name}</p>
+              <h1 className="mt-2 text-[34px] leading-tight md:text-[40px]">Document library</h1>
+              <p className="mt-1.5 text-[14px] text-white/90">Your signed agreements and Information Memoranda.</p>
             </div>
-          </section>
+            <span className="absolute bottom-3 right-4 hidden text-[11px] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)] md:block">
+              Illustrative image
+            </span>
+          </div>
+          <div className="mt-8">
+            {/* The key makes links to ?tab= work while the page is already open. */}
+            <DocumentLibrary key={tab} userId={user.id} signed={signed} publicDocs={publicDocs} initialTab={tab} />
+          </div>
         </div>
       </main>
       <AppFooter advisorName={advisor?.name} />
     </>
-  );
-}
-
-function ImLink({ id }: { id: string }) {
-  return (
-    <a
-      href={`/property/${id}/im`}
-      download
-      className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition-colors hover:border-ink/40 hover:bg-warm-2"
-    >
-      <FileText className="size-4 text-crimson" /> IM (PDF) <Download className="size-3.5 text-muted-foreground" />
-    </a>
   );
 }

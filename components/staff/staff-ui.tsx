@@ -28,16 +28,6 @@ export function SampleTag() {
   );
 }
 
-export function Stat({ label, value, note, alert }: { label: string; value: number | string; note?: string; alert?: boolean }) {
-  return (
-    <div className="rounded-panel border border-line bg-white p-5">
-      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-      <p className={cn("mt-2 font-heading text-4xl tabular-nums", alert ? "text-crimson" : "text-ink")}>{value}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
-    </div>
-  );
-}
-
 export function PropertyLink({ p }: { p?: Property }) {
   if (!p) return <span className="text-muted-foreground">a listing that has been removed</span>;
   return (

@@ -163,6 +163,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 - **Maps are in colour with English place names** (Edwin): Esri World Street Map tiles on both maps.
 - **Opportunities (2026-12-17, "Capital Access Final"):** a Filters button before Cards / List / Map, dark green #103b2e for the open filters and the active view. The filter sidebar is ivory #faf9f6 with a red bar on the selected row and slides in 280ms. Portal cards are the immersive photo-caption style with dark-green serif figures (`components/portal/opportunity-card.tsx`). The Overview has a gentle scroll reveal (`components/reveal.tsx`, never on maps). The map view stays as it is.
 - Inside the portal: a compact region switcher in the filter bar.
+- **Documents, admin overview, profiles (2026-12-18):** generated PDFs share one look (`lib/pdf-brand.ts`: red logo, "Capital Access", page numbers). The admin overview is separate from the advisor dashboard. `/profile` for every role, `/enquiries` for investors, `/staff/access` (view only) for admins. Edwin decided: no invitations and no database in this version.
 - Subtle motion elsewhere (Framer Motion): fades, layout transitions. Respect `prefers-reduced-motion`.
 - **No "Sample data" labels on cards, photos or pages (Edwin, 2026-12-17).** Fictional listings are disclosed once, in the footer ("Listings outside the UK are illustrative"), on the property page footnote and on Research; stock photos stay marked "illustrative".
 

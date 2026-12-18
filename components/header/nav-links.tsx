@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, LogOut, Menu } from "lucide-react";
+import { CalendarClock, FileText, KeyRound, LogOut, Menu, MessageSquare, ScrollText, Target, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
@@ -98,7 +98,8 @@ export function MobileNav({
               </Link>
             );
           })}
-          {links.map((l) => (
+          {/* Account pages that aren't already in the list above. */}
+          {links.filter((l) => !items.some((i) => i.href === l.href)).map((l) => (
             <Link key={l.href} href={l.href} className="flex items-center gap-2 border-l-2 border-transparent px-6 py-3 text-sm text-muted-foreground">
               {l.label}
               <Count n={l.count} />
@@ -115,7 +116,9 @@ export function MobileNav({
   );
 }
 
-export type AccountLink = { href: string; label: string; count?: number };
+const ACCOUNT_ICON = { profile: UserRound, mandate: Target, meetings: CalendarClock, enquiries: MessageSquare, documents: FileText, investors: Users, access: KeyRound, audit: ScrollText };
+
+export type AccountLink = { href: string; label: string; icon: keyof typeof ACCOUNT_ICON; count?: number };
 
 /** A small crimson count, shown only when something is waiting. */
 function Count({ n }: { n?: number }) {
@@ -128,7 +131,7 @@ function Count({ n }: { n?: number }) {
   );
 }
 
-/** Avatar with a small menu: who you are, the investor's own pages, and sign out. */
+/** Avatar with a small menu: who you are, shortcuts for your role, and sign out. */
 export function AvatarMenu({
   initials,
   name,
@@ -162,14 +165,17 @@ export function AvatarMenu({
             <p className="text-xs text-muted-foreground">{detail}</p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          {links.map((l) => (
-            <DropdownMenu.Item key={l.href} asChild>
-              <Link href={l.href} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none data-[highlighted]:bg-warm-2">
-                <CalendarClock className="size-4" aria-hidden /> {l.label}
-                <Count n={l.count} />
-              </Link>
-            </DropdownMenu.Item>
-          ))}
+          {links.map((l) => {
+            const Icon = ACCOUNT_ICON[l.icon];
+            return (
+              <DropdownMenu.Item key={l.href} asChild>
+                <Link href={l.href} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none data-[highlighted]:bg-warm-2">
+                  <Icon className="size-4" aria-hidden /> {l.label}
+                  <Count n={l.count} />
+                </Link>
+              </DropdownMenu.Item>
+            );
+          })}
           {links.length > 0 && <DropdownMenu.Separator className="my-1 h-px bg-line" />}
           <form action={logout} onSubmit={clearChats}>
             {/* Keep the menu open on select: closing it would unmount this form

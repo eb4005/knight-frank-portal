@@ -3,13 +3,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
+import { CountStrip } from "@/components/dashboard/count-strip";
 import { MandateEditor } from "@/components/dashboard/mandate-editor";
 import { RecentlyViewed, type RecentItem } from "@/components/dashboard/recently-viewed";
+import { UpdatesList } from "@/components/dashboard/updates";
 import { Reveal } from "@/components/reveal";
 import { Panorama, type Market } from "@/components/landing/panorama";
 import { ImmersiveListingCard } from "@/components/immersive-card";
 import { requireUser } from "@/lib/auth";
-import { formatYield } from "@/lib/format";
+import { formatYield, greeting } from "@/lib/format";
 import { listingId, type Listing } from "@/lib/filters";
 import { toListings } from "@/lib/listings";
 import { getNdas } from "@/lib/nda";
@@ -20,6 +22,7 @@ import { assetClassLabel, REGIONS, regionLabel, type AssetClassId } from "@/lib/
 import type { Mandate, Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 import { getMeetings, meetingGroup } from "@/lib/meetings";
+import { getUpdates } from "@/lib/updates";
 
 // Investor Overview ("Panorama" design): greeting and mandate, the panoramic
 // market directory with an asset-class menu, then recommendations (Immersive
@@ -71,7 +74,11 @@ export default async function Overview() {
 
   const first = user.name.split(" ")[0];
   // A proposal waiting for this investor's answer gets a link to My meetings.
-  const awaitingMe = (await getMeetings(user.id)).filter((x) => meetingGroup(x) === "awaiting-investor").length;
+  const meetings = await getMeetings(user.id);
+  const awaitingMe = meetings.filter((x) => meetingGroup(x) === "awaiting-investor").length;
+  const upcoming = meetings.filter((x) => meetingGroup(x) === "upcoming").length;
+  const signedNdas = properties.filter((p) => p.confidential && Object.hasOwn(ndas, p.id)).length;
+  const updates = await getUpdates(user, advisor?.name);
   const matchesHref = m ? mandateHref(m) : "/portal";
 
   return (
@@ -113,7 +120,10 @@ export default async function Overview() {
           </div>
           </div>
 
-          {/* ── Panorama: global markets ── */}
+          {/* ── Counts, then the panorama: global markets ── */}
+          <div data-kf-reveal>
+            <CountStrip userId={user.id} matches={matches.length} matchesHref={matchesHref} ndas={signedNdas} meetings={upcoming} />
+          </div>
           <div data-kf-reveal>
             <Panorama markets={markets} initial={m?.regions[0] ?? "europe"} />
           </div>
@@ -147,6 +157,16 @@ export default async function Overview() {
           </section>
         )}
 
+        {/* ── Updates for you (only when there are some) ── */}
+        {updates.length > 0 && (
+          <section className="mx-auto max-w-[1440px] px-5 pt-14 md:px-8 xl:px-12">
+            <SectionHead eyebrow="Recent activity" title="Updates for you" small />
+            <div data-kf-reveal>
+              <UpdatesList updates={updates} />
+            </div>
+          </section>
+        )}
+
         {/* ── Asset classes: one large tile and four small ── */}
         <section className="mx-auto max-w-[1440px] px-5 py-14 md:px-8 xl:px-12">
           <SectionHead eyebrow="Browse" title="By asset class" />
@@ -165,11 +185,6 @@ export default async function Overview() {
       <AppFooter advisorName={advisor?.name} />
     </>
   );
-}
-
-function greeting() {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(new Date()));
-  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
 function todayLabel() {

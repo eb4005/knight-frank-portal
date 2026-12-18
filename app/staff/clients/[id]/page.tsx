@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 import { placeName } from "@/components/property-card";
+import { MandateSummary } from "@/components/mandate-summary";
 import { MeetingCard } from "@/components/meetings/meeting-card";
 import { ProposeForCallback } from "@/components/meetings/meeting-forms";
 import { Avatar, PANEL } from "@/components/staff/dashboard-ui";
@@ -18,7 +19,6 @@ import { getProperties } from "@/lib/properties";
 import { fitsMandate, mandateScore } from "@/lib/recommend";
 import { AUDIT_TYPES, auditEntries, clientFile, clientsFor, metricFor, needsAttention, propertyIndex, windowStart } from "@/lib/staff-data";
 import { getStaffReview } from "@/lib/staff-review";
-import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { Mandate, Property } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 import { cn } from "@/lib/utils";
@@ -337,31 +337,6 @@ function Mini({ label, value, note, alert }: { label: string; value: number; not
       <p className={cn("mt-1.5 font-heading text-[30px] leading-none tabular-nums", alert && value > 0 ? "text-crimson" : "text-ink")}>{value}</p>
       <p className="mt-1.5 text-[12px] text-muted-foreground">{note}</p>
     </div>
-  );
-}
-
-function MandateSummary({ m }: { m: Mandate }) {
-  const size =
-    m.dealSizeMin != null || m.dealSizeMax != null
-      ? `${m.currency} ${m.dealSizeMin ?? 0}–${m.dealSizeMax ?? "any"}m`
-      : "Any size";
-  const rows: [string, string][] = [
-    ["Regions", m.regions.map(regionLabel).join(", ") || "Any"],
-    ["Asset classes", m.assetClasses.map((a) => assetClassLabel(a, true)).join(", ") || "Any"],
-    ["Deal size", size],
-    ["Target yield", m.minYield != null ? `${m.minYield}% or more` : "Not set"],
-    ["Tenure", m.freeholdOnly ? "Freehold only" : "Freehold or leasehold"],
-    ...(m.strategy ? [["Strategy", m.strategy] as [string, string]] : []),
-  ];
-  return (
-    <dl data-mandate className={cn(PANEL, "divide-y divide-line text-sm")}>
-      {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-4 px-5 py-3">
-          <dt className="text-muted-foreground">{k}</dt>
-          <dd className="text-right text-ink">{v}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

@@ -4,7 +4,7 @@ import { CalendarClock, CheckCircle2, Loader2, MessageSquare } from "lucide-reac
 import { useActionState, useState } from "react";
 import { MeetingRequestForm } from "@/components/meetings/meeting-forms";
 import { cn } from "@/lib/utils";
-import type { EnquiryState } from "@/app/property/[id]/actions";
+import type { EnquiryState } from "@/lib/enquiries";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,6 +29,7 @@ export function EnquiryDialog({
   advisorName,
   variant = "primary",
   meeting,
+  label = "Speak to Knight Frank",
 }: {
   action: (prev: EnquiryState, form: FormData) => Promise<EnquiryState>;
   propertyName: string;
@@ -37,6 +38,8 @@ export function EnquiryDialog({
   variant?: "primary" | "outline" | "compact";
   /** When set, the window also offers "Schedule a meeting" (investor with an advisor, unlocked deal). */
   meeting?: { advisorName: string; propertyId?: string };
+  /** Text of the primary button. */
+  label?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const [mode, setMode] = useState<"message" | "meeting">("message");
@@ -51,7 +54,7 @@ export function EnquiryDialog({
           </Button>
         ) : variant === "primary" ? (
           <Button size="lg" className="w-full px-4">
-            <MessageSquare className="size-4" /> Speak to Knight Frank
+            <MessageSquare className="size-4" /> {label}
           </Button>
         ) : (
           <Button

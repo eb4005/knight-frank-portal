@@ -6,6 +6,7 @@ import { getProperty } from "@/lib/properties";
 
 // Download the Information Memorandum. The same access rule as the detail
 // page: confidential IMs only after the investor has signed the NDA.
+// `?view` opens it in the browser instead; both are recorded as IM access.
 export async function GET(req: Request, ctx: RouteContext<"/property/[id]/im">) {
   const user = await getCurrentUser();
   if (!user) return new Response("Please sign in", { status: 401 });
@@ -27,7 +28,7 @@ export async function GET(req: Request, ctx: RouteContext<"/property/[id]/im">) 
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="Knight-Frank-IM-${p.id}.pdf"`,
+      "Content-Disposition": `${new URL(req.url).searchParams.has("view") ? "inline" : "attachment"}; filename="Knight-Frank-IM-${p.id}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

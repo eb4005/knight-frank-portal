@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { NDA_TERMS } from "@/lib/nda-terms";
 
 /**
  * NDA review and e-signature. On success the server records the NDA and the
@@ -57,23 +58,9 @@ export function NdaDialog({
             confidential information about this opportunity from Knight Frank LLP, acting
             for the vendor.
           </p>
-          <p>
-            1. The Recipient will keep all information confidential and use it only to
-            evaluate a possible purchase.
-          </p>
-          <p>
-            2. Information may be shared only with the Recipient&apos;s directors,
-            employees and professional advisers who need it, and who are bound by the
-            same obligations.
-          </p>
-          <p>
-            3. The Recipient will not contact the vendor, tenants or property staff except
-            through Knight Frank.
-          </p>
-          <p>
-            4. On request, all information will be returned or destroyed. These
-            obligations last for two years.
-          </p>
+          {NDA_TERMS.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
         </div>
 
         <form

@@ -211,3 +211,10 @@
     transform: translateY(10px);
   }
 }
+
+/* Admin overview: chart bars grow from the baseline (only when motion is allowed). */
+@keyframes kf-grow {
+  from {
+    transform: scaleY(0);
+  }
+}

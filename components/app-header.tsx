@@ -2,7 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import { Logo } from "@/components/brand/logo";
 import { CommandBar } from "@/components/header/command-bar";
-import { AvatarMenu, MobileNav, NavLinks, type NavItem } from "@/components/header/nav-links";
+import { type AccountLink, AvatarMenu, MobileNav, NavLinks, type NavItem } from "@/components/header/nav-links";
 import { NotificationBell } from "@/components/header/notification-bell";
 import { getMeetings, meetingGroup } from "@/lib/meetings";
 import { getNotifications } from "@/lib/notifications";
@@ -42,6 +42,28 @@ const NAV: Record<User["role"], NavItem[]> = {
   ],
 };
 
+/** The account menu: My profile first, then shortcuts to pages this role can open. */
+const ACCOUNT: Record<User["role"], AccountLink[]> = {
+  investor: [
+    { href: "/profile", label: "My profile", icon: "profile" },
+    { href: "/profile#mandate", label: "Investment mandate", icon: "mandate" },
+    { href: "/meetings", label: "My meetings", icon: "meetings" },
+    { href: "/enquiries", label: "My enquiries", icon: "enquiries" },
+    { href: "/documents", label: "Documents", icon: "documents" },
+  ],
+  advisor: [
+    { href: "/profile", label: "My profile", icon: "profile" },
+    { href: "/staff/investors", label: "Assigned investors", icon: "investors" },
+    { href: "/staff/meetings", label: "My meetings", icon: "meetings" },
+    { href: "/staff/enquiries", label: "Enquiries", icon: "enquiries" },
+  ],
+  admin: [
+    { href: "/profile", label: "My profile", icon: "profile" },
+    { href: "/staff/access", label: "User access", icon: "access" },
+    { href: "/staff/audit", label: "Audit log", icon: "audit" },
+  ],
+};
+
 export async function AppHeader({ user }: { user: User }) {
   const initials = user.name
     .split(" ")
@@ -51,10 +73,9 @@ export async function AppHeader({ user }: { user: User }) {
   const items = NAV[user.role];
   const investor = user.role === "investor";
   const detail = investor ? user.organisation : ROLE_LABEL[user.role];
-  // Investors reach their meetings from the account menu; the count is proposals waiting for their answer.
-  const account = investor
-    ? [{ href: "/meetings", label: "My meetings", count: (await getMeetings(user.id)).filter((m) => meetingGroup(m) === "awaiting-investor").length }]
-    : [];
+  // Next to an investor's "My meetings": proposals waiting for their answer.
+  const waiting = investor ? (await getMeetings(user.id)).filter((m) => meetingGroup(m) === "awaiting-investor").length : 0;
+  const account = ACCOUNT[user.role].map((l) => (l.href === "/meetings" ? { ...l, count: waiting } : l));
   const advisorName = investor && user.advisorId ? findUserById(user.advisorId)?.name : undefined;
   const notes = await getNotifications(user, advisorName);
 
