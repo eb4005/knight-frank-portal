@@ -69,7 +69,7 @@ export async function interpret(ctx: TurnContext): Promise<Interpretation> {
   // Geography counts too: "anywhere", "outside Europe" change the search, not point at deals.
   const geo = geography(t);
   const namesScope =
-    own.regions.length > 0 || own.assets.length > 0 || own.countries.length > 0 || (!!own.q && !parsedOwn.keywordOnly) || geo.anywhere || geo.excluded.length > 0;
+    own.regions.length > 0 || own.assets.length > 0 || own.countries.length > 0 || (!!own.q && !parsedOwn.keywordOnly) || !!own.access || geo.anywhere || geo.excluded.length > 0;
 
   // 1. Replies to something pending
   if (isYes(msg)) return app({ tool: "confirm" });
@@ -206,7 +206,7 @@ async function understand(ctx: TurnContext, ref: Reference | null): Promise<Tool
   const pending = state.pending?.details;
 
   const system = `You decide what an investor's message asks Knight Frank's commercial property portal to do.
-Reply with ONE JSON object and nothing else:
+Reply with ONE JSON object and nothing else (no second version):
 {"tool": "...", "targets": [ ... ], "about": "...", "mode": "...", "set": { ... }, "remove": [ ... ], "excludeRegions": [ ... ], "anywhere": false, "topic": "...", "question": "...", "options": [ ... ]}
 
 tool (pick exactly one):
@@ -227,7 +227,7 @@ How the search changes (search, compare and mandate only). Say only what THIS me
 - mode: "refine" keeps the current filters (the default for follow-ups: "only freehold", "under 100m", "yield less than 6"); "new" starts again from nothing (a new region AND a new asset class, "start again", "forget that").
 - set: the filters the message gives, with the keys below. A new asset class alone ("hotels instead") keeps the region.
 - Only what the message changes: a new price bound replaces only that bound; every other filter stays as it is (yield, region, asset class, the other price bound). "Show me properties less than 100m" changes maxPrice only.
-- remove: ONLY filters the message explicitly drops ("no price limit", "any yield"), from: "regions", "countries", "assets", "q", "price", "minPrice", "maxPrice", "yield", "minYield", "maxYield", "tenure", "minIncome", "minSize", "sort", "limit" ("no price limit" → ["price"]).
+- remove: ONLY filters the message explicitly drops ("no price limit", "any yield"), from: "regions", "countries", "assets", "q", "price", "minPrice", "maxPrice", "yield", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "sort", "limit" ("no price limit" → ["price"]).
 - excludeRegions: regions to leave out ("not in Europe", "outside Europe", "except the UK" → ["europe"] / ["uk"]). Never translate an exclusion into "rest-of-world": that is a separate region (Latin America, Canada and others).
 - anywhere: true when the geography should be dropped ("not just Europe", "need not be in Europe", "anywhere", "globally", "worldwide").
 - "Better yield", "yields better" → set sort "yield-desc". "Cheaper" → set sort "price-asc". "The good ones" or "the best" → sort "match" when there is a mandate, else "yield-desc". "Back to the earlier ones" → mode "new" with the filters of that earlier search from the conversation.
@@ -240,6 +240,7 @@ Keys for set:
 - currency: one of ${["EUR", "GBP", "USD", "AED", "SAR", "SGD", "HKD", "JPY", "AUD"].join(", ")}. The currency the user's prices are in (€ → EUR, £ → GBP, $ → USD). Default ${d.ccy}.
 - minPrice, maxPrice: numbers in MILLIONS of that currency ("€150m" → 150, "AED 1.2bn" → 1200).
 - minYield, maxYield: percentages ("above 6.5%" → minYield 6.5).
+- access: whether a deal is confidential. "nda" = off-market deals that need an NDA ("properties that have an NDA", "off-market deals", "confidential", "locked"); "signed" = deals whose NDA the investor has already signed ("which NDAs have I signed", "deals I have unlocked"); "open" = deals that need no NDA. Asking to see or be told about such deals is always "search" with this key. Never put NDA or off-market in q.
 - tenure: "freehold" or "leasehold" ("excluding leasehold" → "freehold").
 - minIncome: millions per year. minSize: square metres.
 - sort: one of ${SORTS.map((s) => `"${s.id}"`).join(", ")} ("highest-yielding" → "yield-desc").
@@ -367,7 +368,7 @@ function compactFilters(f: Filters, d: FilterDefaults) {
   if (f.countries.length) out.countries = f.countries;
   if (f.q) out.q = f.q;
   if (f.minPrice != null || f.maxPrice != null || f.minIncome != null) out.currency = f.ccy;
-  for (const k of ["minPrice", "maxPrice", "minYield", "maxYield", "tenure", "minIncome", "minSize", "limit"] as const) {
+  for (const k of ["minPrice", "maxPrice", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "limit"] as const) {
     if (f[k] != null) out[k] = f[k];
   }
   if (f.sort !== d.sort) out.sort = f.sort;
@@ -403,8 +404,8 @@ function readOps(input: RawOps, d: FilterDefaults, countries: string[], message:
   if (has("countries") && all.countries.length) set.countries = all.countries;
   if (has("q") && all.q) set.q = all.q;
   if (has("currency") && String(given.currency).toUpperCase() === all.ccy) set.ccy = all.ccy;
-  for (const k of ["minPrice", "maxPrice", "minYield", "maxYield", "tenure", "minIncome", "minSize", "limit"] as const) {
-    if (has(k) && all[k] != null && (k === "tenure" || stated(k, all[k] as number))) (set as Record<string, unknown>)[k] = all[k];
+  for (const k of ["minPrice", "maxPrice", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "limit"] as const) {
+    if (has(k) && all[k] != null && (k === "tenure" || k === "access" || stated(k, all[k] as number))) (set as Record<string, unknown>)[k] = all[k];
   }
   if (has("sort") && all.sort) set.sort = all.sort;
   const regionIds = REGIONS.map((r) => r.id) as string[];

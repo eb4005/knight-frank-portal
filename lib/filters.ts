@@ -54,6 +54,18 @@ export const SORTS = [
 ] as const;
 export type SortId = (typeof SORTS)[number]["id"];
 
+/**
+ * Confidential deals: "nda" = off-market deals that need an NDA (signed or not),
+ * "signed" = those this user can already open, "open" = deals without an NDA.
+ * Uses only what a locked card already shows: that the deal is off-market.
+ */
+export const ACCESS = [
+  { id: "open", label: "No NDA needed" },
+  { id: "nda", label: "Off-market (NDA)" },
+  { id: "signed", label: "NDA signed" },
+] as const;
+export type Access = (typeof ACCESS)[number]["id"];
+
 export type Filters = {
   regions: RegionId[];
   countries: string[];
@@ -68,6 +80,7 @@ export type Filters = {
   minYield?: number;
   maxYield?: number;
   tenure?: Tenure;
+  access?: Access;
   minIncome?: number;
   /** Square metres. */
   minSize?: number;
@@ -105,6 +118,7 @@ export function parseFilters(p: Params, d: FilterDefaults): Filters {
   const sort = read(p, "sort");
   const ccy = read(p, "ccy");
   const tenure = read(p, "tenure");
+  const access = read(p, "access");
   const limit = num(read(p, "limit"));
   return {
     regions: list(read(p, "region")).filter((r) => regionIds.includes(r)) as RegionId[],
@@ -117,6 +131,7 @@ export function parseFilters(p: Params, d: FilterDefaults): Filters {
     minYield: num(read(p, "minYield")),
     maxYield: num(read(p, "maxYield")),
     tenure: tenure === "freehold" || tenure === "leasehold" ? tenure : undefined,
+    access: ACCESS.find((a) => a.id === access)?.id,
     minIncome: num(read(p, "minIncome")),
     minSize: num(read(p, "minSize")),
     sort: SORTS.some((s) => s.id === sort) ? (sort as SortId) : d.sort,
@@ -139,6 +154,7 @@ export function toQuery(f: Filters, d: FilterDefaults): string {
   set("minYield", f.minYield);
   set("maxYield", f.maxYield);
   set("tenure", f.tenure);
+  set("access", f.access);
   set("minIncome", f.minIncome);
   set("minSize", f.minSize);
   if (f.ccy !== d.ccy) set("ccy", f.ccy);
@@ -205,6 +221,11 @@ type Facet = "regions" | "assets" | "countries";
 export function matches(l: Listing, f: Filters, skip?: Facet): boolean {
   if (skip !== "regions" && f.regions.length && !f.regions.includes(regionOf(l))) return false;
   if (skip !== "assets" && f.assets.length && !f.assets.includes(assetOf(l))) return false;
+  if (f.access) {
+    const confidential = l.locked || l.property.confidential;
+    if (confidential !== (f.access !== "open")) return false;
+    if (f.access === "signed" && l.locked) return false;
+  }
   const minUsd = f.minPrice != null ? millionsToUsd(f.minPrice, f.ccy) : undefined;
   const maxUsd = f.maxPrice != null ? millionsToUsd(f.maxPrice, f.ccy) : undefined;
 

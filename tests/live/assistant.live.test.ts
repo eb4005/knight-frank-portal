@@ -28,6 +28,7 @@ const LIVE: Case[] = [
     { say: "show me properties less than 100m", expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" }, notReply: [/€100m/] } },
   ] },
   { id: "L15", group: "live", title: "profile question after another search uses the mandate", turns: [{ say: "Show me all logistics assets in Europe yielding above 6.5%" }, { say: "taking into consideration my profile which all properties would you suggest?", expect: { consistent: true, params: { minPrice: "50", maxPrice: "200", minYield: "6" }, notReply: [/null|basis is|DATA/] } }] },
+  { id: "L16", group: "live", title: "NDA deals, then Europe only", turns: [{ say: "can you show me properties that has NDA?", expect: { count: 5, consistent: true, params: { access: "nda", q: null }, noLeak: true } }, { say: "just the european ones", expect: { count: 2, params: { access: "nda", region: "europe" }, noLeak: true } }, { say: "show me hotels in Asia that don't need an NDA", expect: { consistent: true, params: { access: "open", asset: "hotels" }, noLeak: true } }, { say: "which NDAs have I signed?", expect: { params: { access: "signed" }, noLeak: true } }] },
   { id: "L13", group: "live", title: "P2: something cheaper", turns: [{ say: EU }, { say: "something cheaper", expect: { params: { sort: "price-asc" } } }] },
 ];
 

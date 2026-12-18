@@ -291,6 +291,7 @@ export function describeFilters(f: Filters) {
   else if (f.maxPrice != null) bits.push(`up to ${m(f.maxPrice)}`);
   else if (f.minPrice != null) bits.push(`from ${m(f.minPrice)}`);
   if (f.tenure) bits.push(f.tenure);
+  if (f.access) bits.push({ nda: "off-market (NDA)", signed: "NDA signed", open: "no NDA needed" }[f.access]);
   if (f.minIncome != null) bits.push(`income ≥ ${m(f.minIncome)}`);
   if (f.limit) bits.push(`top ${f.limit}${f.sort !== "match" && f.sort !== "newest" ? ` by ${SORTS.find((s) => s.id === f.sort)?.label.toLowerCase()}` : ""}`);
   return bits.join(", ");

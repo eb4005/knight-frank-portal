@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import {
+import { ACCESS,
   applyFilters,
   facetCounts,
   hiddenLockedCount,
@@ -72,6 +72,7 @@ export function Portal({
       update={update}
       facets={facets}
       mandate={mandate}
+      investor={!!userId}
       activeCount={chips.length}
     />
   );
@@ -262,6 +263,12 @@ function activeChips(f: Filters): Chip[] {
       key: "tenure",
       label: f.tenure === "freehold" ? "Freehold" : "Leasehold",
       clear: { tenure: undefined },
+    });
+  if (f.access)
+    chips.push({
+      key: "access",
+      label: ACCESS.find((a) => a.id === f.access)!.label,
+      clear: { access: undefined },
     });
   if (f.minIncome != null)
     chips.push({

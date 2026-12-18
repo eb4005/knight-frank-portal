@@ -67,7 +67,7 @@ export async function runAssistant(
   const done = await execute(call, ctx);
   const value = await respond(req.message, done, source);
   // An AI outage is said plainly, so it is never mistaken for an empty search.
-  if (aiFailed && done.draft.kind !== "fixed") value.reply += "\n\n(The AI service didn't respond just now, so the built-in search answered. The results and figures above are exact.)";
+  if (aiFailed && (done.draft.kind !== "fixed" || value.count != null)) value.reply += "\n\n(The AI service didn't respond just now, so the built-in search answered. The results and figures above are exact.)";
   else if (aiFailed && done.draft.kind === "fixed" && /couldn't work out/.test(value.reply)) value.reply = "The AI service didn't respond just now, and the built-in search couldn't read that request. Please try again in a moment, or name a region, asset class, yield or price.";
 
   trace({
@@ -109,7 +109,7 @@ async function respond(message: string, done: Executed, source: AssistantRespons
     // An AI text that contradicts the search (another count, "nothing matched",
     // an amount in another currency) is thrown away for the built-in summary.
     const f = draft.filters;
-    let ai = source === "ai" && draft.facts.total > 0 ? await respondResults(message, draft.action, { ...draft.facts, note: "", lockedInResults: 0, lockedHiddenByDetailFilters: 0 }) : null;
+    let ai = source === "ai" && draft.facts.rows.length > 0 ? await respondResults(message, draft.action, { ...draft.facts, note: "", lockedInResults: 0, lockedHiddenByDetailFilters: 0 }) : null;
     const wrong = ai ? contradiction(ai, draft.facts, f) : null;
     if (wrong) {
       trace({ message, rejectedAiReply: wrong });

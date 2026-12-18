@@ -26,12 +26,13 @@ export type FilterKey =
   | "minYield"
   | "maxYield"
   | "tenure"
+  | "access"
   | "minIncome"
   | "minSize"
   | "sort"
   | "limit";
 
-export const FILTER_KEYS: FilterKey[] = ["regions", "countries", "assets", "q", "price", "minPrice", "maxPrice", "yield", "minYield", "maxYield", "tenure", "minIncome", "minSize", "sort", "limit"];
+export const FILTER_KEYS: FilterKey[] = ["regions", "countries", "assets", "q", "price", "minPrice", "maxPrice", "yield", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "sort", "limit"];
 
 export type FilterOps = {
   mode: "refine" | "new";
@@ -64,6 +65,7 @@ export function applyOps(base: Filters, ops: FilterOps, d: FilterDefaults): { fi
     else if (k === "yield") { f.minYield = undefined; f.maxYield = undefined; }
     else if (k === "sort") f.sort = d.sort;
     else if (k === "tenure") f.tenure = undefined;
+    else if (k === "access") f.access = undefined;
     else f[k] = undefined;
   }
   if (ops.anywhere) { f.regions = []; f.countries = []; }
@@ -72,7 +74,7 @@ export function applyOps(base: Filters, ops: FilterOps, d: FilterDefaults): { fi
   if (s.regions) { f.regions = [...s.regions]; f.countries = s.countries ? [...s.countries] : []; }
   else if (s.countries) f.countries = [...s.countries];
   if (s.assets) f.assets = [...s.assets];
-  for (const k of ["q", "minPrice", "maxPrice", "minYield", "maxYield", "tenure", "minIncome", "minSize", "sort", "limit"] as const) {
+  for (const k of ["q", "minPrice", "maxPrice", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "sort", "limit"] as const) {
     if (s[k] !== undefined) (f as Record<string, unknown>)[k] = s[k];
   }
 

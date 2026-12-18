@@ -78,7 +78,7 @@ Advisor and Admin share one staff area; the admin sees an extra "Manage properti
 4. **Asset classes:** All Assets; Industrial, Logistics & Data Centres; Retail (Units, Malls & Retail Parks); Offices; Hotels; Mixed Use; Other / Miscellaneous (care homes, education, specialist).
 5. **Property listing portal:** visual, concise cards (thumbnail, name, city/country, asset class, GLA/NLA, net income, **yield**, **asking price**, tenure, short description). Easy to scan, not text-heavy.
 6. **Frictionless navigation (KEY requirement):** from inside the portal the investor can switch region, country, asset class and filters without returning to the homepage. Example: Middle East logistics → Europe hotels in one step. Use a sticky filter bar and URL query params as the single source of truth for filter state.
-7. **Search + filters:** region, country, city, asset class, min/max price, min/max yield, tenure (freehold/leasehold), min income, size. Active filters shown as removable chips. Results update instantly.
+7. **Search + filters:** region, country, city, asset class, min/max price, min/max yield, tenure (freehold/leasehold), min income, size, confidentiality (`access=open|nda|signed`, 2026-12-18). Active filters shown as removable chips. Results update instantly.
 8. **AI conversational assistant** (see section 6).
 9. **Property detail page:** images, name + location, asset class, investment summary, size, net income, asking price, yield, tenure, key investment highlights, location map. Buttons: Save, Download IM, Request NDA, Speak to Knight Frank.
 10. **Responsive:** desktop first; usable on tablet and mobile.

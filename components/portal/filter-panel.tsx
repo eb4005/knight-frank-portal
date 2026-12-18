@@ -2,7 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { FILTER_CURRENCIES, type Filters, type facetCounts } from "@/lib/filters";
+import { ACCESS, FILTER_CURRENCIES, type Filters, type facetCounts } from "@/lib/filters";
 import {
   ASSET_CLASSES,
   REGIONS,
@@ -25,12 +25,15 @@ export function FilterPanel({
   update,
   facets,
   mandate,
+  investor,
   activeCount,
 }: {
   filters: Filters;
   update: UpdateFilters;
   facets: Facets;
   mandate?: Mandate;
+  /** Only investors sign NDAs; staff already see every deal. */
+  investor: boolean;
   activeCount: number;
 }) {
   const regionTotal = Object.values(facets.regions).reduce((a, b) => a + b, 0);
@@ -178,6 +181,25 @@ export function FilterPanel({
               )}
             >
               {t ?? "Any"}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Confidentiality">
+        <div className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#d4dbd5] bg-white p-0.5 text-xs">
+          {[{ id: undefined, label: "Any" }, ...ACCESS.filter((a) => investor || a.id !== "signed")].map((a) => (
+            <button
+              key={a.id ?? "any"}
+              type="button"
+              aria-pressed={f.access === a.id}
+              onClick={() => update({ access: a.id })}
+              className={cn(
+                "rounded px-1 py-1.5 font-medium whitespace-nowrap transition-colors",
+                f.access === a.id ? "bg-crimson text-white" : "text-muted-foreground hover:text-ink",
+              )}
+            >
+              {a.label}
             </button>
           ))}
         </div>

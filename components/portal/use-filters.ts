@@ -48,6 +48,7 @@ export const CLEARED: Partial<Filters> = {
   minYield: undefined,
   maxYield: undefined,
   tenure: undefined,
+  access: undefined,
   minIncome: undefined,
   minSize: undefined,
   limit: undefined,

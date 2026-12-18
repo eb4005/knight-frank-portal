@@ -1,4 +1,5 @@
 import {
+  ACCESS,
   FILTER_CURRENCIES,
   SORTS,
   type FilterDefaults,
@@ -27,6 +28,7 @@ export type AiFilters = {
   minYield?: unknown;
   maxYield?: unknown;
   tenure?: unknown;
+  access?: unknown;
   minIncome?: unknown;
   minSize?: unknown;
   sort?: unknown;
@@ -94,6 +96,7 @@ export function toFilters(ai: AiFilters, d: FilterDefaults, knownCountries: stri
     maxPrice,
     minYield: minYield || undefined,
     maxYield,
+    access: ACCESS.find((a) => a.id === ai.access)?.id,
     tenure: ai.tenure === "freehold" || ai.tenure === "leasehold" ? ai.tenure : undefined,
     minIncome: num(ai.minIncome, 10_000) || undefined,
     minSize: num(ai.minSize, 10_000_000) || undefined,

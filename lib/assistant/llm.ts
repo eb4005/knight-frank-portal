@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { lastJsonObject } from "./json";
 
 // The one place that talks to an AI service: Claude, through Anthropic's
 // official SDK. Nothing else in the app knows which model answered, so changing
@@ -55,9 +56,8 @@ export async function chat(messages: LlmMessage[], opts: { job: Job; json?: bool
       return null;
     }
     let text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
-    // Only the object itself, without any code fence around it.
-    if (opts.json) text = text.slice(Math.max(0, text.indexOf("{")), text.lastIndexOf("}") + 1);
-    failure = text ? null : `${MODEL} returned no text`;
+    if (opts.json) text = lastJsonObject(text) ?? "";
+    failure = text ? null : `${MODEL} returned no readable answer`;
     return text || null;
   } catch (e) {
     failure =

@@ -1,5 +1,5 @@
 import { reconcile } from "./operations";
-import type { FilterDefaults, Filters, SortId } from "@/lib/filters";
+import type { Access, FilterDefaults, Filters, SortId } from "@/lib/filters";
 import { REGIONS, type AssetClassId, type RegionId } from "@/lib/taxonomy";
 import type { Currency } from "@/lib/types";
 import type { Action, Intent } from "./intent";
@@ -208,6 +208,15 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   if (/\b(excluding|exclude|no|not|without) leasehold\b|\bfreehold\b/.test(t)) f.tenure = "freehold";
   else if (/\bleasehold\b/.test(t)) f.tenure = "leasehold";
 
+  // Confidential deals: which side of the NDA the message asks for.
+  let access: Access | undefined;
+  if (/\b(ndas?|off[\s-]?market|confidential|locked|unlocked)\b/.test(t)) {
+    if (/\b(no|without( an?)?|not|don'?t (need|have|require)( an?)?|doesn'?t (need|have|require)( an?)?|excluding|exclude) (ndas?|off[\s-]?market|confidential|locked)\b/.test(t)) access = "open";
+    else if (/\b(signed|unlocked)\b/.test(t) && !/\b(not|haven'?t|yet to|unsigned)\b/.test(t)) access = "signed";
+    else access = "nda";
+    f.access = access;
+  }
+
   let sort: SortId | undefined;
   if (/highest[- ]yield|(best|better|higher)[- ]yield|yields? (better|higher|more)|top yield|by yield|highest[- ]yielding|highest returns?/.test(t)) sort = "yield-desc";
   else if (/cheapest|lowest price|least expensive|smallest/.test(t)) sort = "price-asc";
@@ -234,7 +243,7 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Nothing recognised at all: treat the message as a keyword search (a name, city or tenant).
   const recognised =
     city || regions.length || assets.length || countries.length || minYield || maxYield || money.length || sort || top ||
-    geo.anywhere || geo.excluded.length ||
+    geo.anywhere || geo.excluded.length || access ||
     /freehold|leasehold/.test(t);
   const keywordOnly = action === "search" && !recognised;
   if (keywordOnly) {

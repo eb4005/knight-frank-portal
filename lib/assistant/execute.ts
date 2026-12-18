@@ -1,9 +1,10 @@
 import "server-only";
 import { applyFilters, hiddenLockedCount, listingId, parseFilters, toQuery, type Filters, type Listing } from "@/lib/filters";
 import { getEnquiries } from "@/lib/activity";
-import { timeAgo } from "@/lib/format";
+import { formatPrice, formatYieldOf, timeAgo } from "@/lib/format";
 import { mandateFit } from "@/lib/recommend";
 import { getStaffReview } from "@/lib/staff-review";
+import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
 import type { User } from "@/lib/types";
 import { findUserById } from "@/lib/users";
 import { parseMessage, requestedCount } from "./fallback";
@@ -125,10 +126,13 @@ function search(call: Extract<ToolCall, { tool: "search" }>, ctx: TurnContext): 
       state: { ...state, lastAction: "other" },
     };
   }
+  // Confidential deals are described by the app, never the AI: only what the
+  // locked cards show (region, asset class, price guide), and how to open them.
+  const reply = f.access && f.access !== "open" ? accessReply(f, r.all, ctx) : null;
   const m = ctx.user.role === "investor" ? ctx.user.mandate : undefined;
   const basis = call.byMandate && m ? describeMandate(m) : null;
   return {
-    draft: { kind: "results", action: "search", facts: facts(f, r, ctx, r.open.slice(0, 6), { basis }), filters: f, note: adjusted(call.adjustments), offMarket: r.lockedInResults + r.lockedHidden },
+    draft: reply ? { kind: "fixed", reply } : { kind: "results", action: "search", facts: facts(f, r, ctx, r.open.slice(0, 6), { basis }), filters: f, note: adjusted(call.adjustments), offMarket: r.lockedInResults + r.lockedHidden },
     response: { href: portalHref(f, ctx), count: r.all.length },
     state: {
       ...state,
@@ -141,6 +145,24 @@ function search(call: Extract<ToolCall, { tool: "search" }>, ctx: TurnContext): 
       prefs: nextPrefs(ctx),
     },
   };
+}
+
+function accessReply(f: Filters, all: Listing[], ctx: TurnContext) {
+  const staff = ctx.user.role !== "investor";
+  const count = `${all.length} ${all.length === 1 ? "opportunity matches" : "opportunities match"} ${describeFilters(f)}.`;
+  if (!all.length) {
+    if (f.access === "signed" && !staff) return `Nothing matches ${describeFilters(f)}. You haven't signed an NDA for any deal in this search. Ask me for "off-market deals" to see the ones you can request.`;
+    const hidden = f.q ? 0 : hiddenLockedCount(ctx.listings, f);
+    return `Nothing matches ${describeFilters(f)}.${hidden ? " Yield, income, size, tenure and country are only released after the NDA, so off-market deals can't be filtered by them." : ""}`;
+  }
+  const lines = all.slice(0, 6).map((l) =>
+    l.locked
+      ? `- Off-market ${assetClassLabel(l.teaser.assetClass, true)} deal, ${regionLabel(l.teaser.region)}: price guide ${l.teaser.priceGuide}`
+      : `- ${l.property.name}, ${l.property.city}: ${formatPrice(l.property)}, ${formatYieldOf(l.property)} yield${staff ? "" : " (NDA signed)"}`,
+  );
+  if (all.length > 6) lines.push(`and ${all.length - 6} more in the portal.`);
+  const locked = all.some((l) => l.locked);
+  return [count, lines.join("\n"), locked ? "To see a deal's name, location, yield and documents, open its card and sign the NDA." : ""].filter(Boolean).join("\n\n");
 }
 
 /** "Compare logistics in Europe": the top open results of a search. */

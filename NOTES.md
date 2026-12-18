@@ -330,3 +330,8 @@ Tests: 142 unit/regression tests (the 21 new ones: 4/21 passed on the deployed c
 - The AI is no longer told which listings are illustrative (it repeated it in replies; that disclosure belongs in the footer, property footnote and Research).
 - Checked with the real AI: 14/14 live tests, including the five reported messages.
 - Found by the live check after the switch and fixed the same day: (1) the safety rule that restores a region named in the message also restored Europe for "not just in Europe" (likely the real cause of the first reported bug); (2) a profile question after another search kept that search instead of starting from the mandate; (3) replies that mention the AI's own input ("basis is null") are now rejected.
+
+### Confidentiality filter (2026-12-18)
+- Edwin asked the chat for "properties that has NDA" and got 0: there was no such filter, so "NDA" was searched as a word. New portal filter "Confidentiality" (`access` in the address): No NDA needed / Off-market (NDA) / NDA signed (investors only). The chatbot and the built-in reader use the same filter.
+- Replies about off-market deals are written by the app, never the AI, and show only what a locked card shows (region, asset class, price guide). Yield, country, size, tenure and income filters never match a locked deal, so they can't be used to probe one.
+- If Claude writes two JSON answers in one reply, the last complete one is used (`lib/assistant/json.ts`).
