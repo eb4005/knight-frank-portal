@@ -8,19 +8,19 @@
 <style>
   @page { size: A4; margin: 0 }
   * { box-sizing: border-box }
-  body { margin: 0 auto; width: 210mm; padding: 11mm 15mm 9mm; font: 8.9pt/1.4 Inter, "Segoe UI", sans-serif; color: #202320 }
+  body { margin: 0 auto; width: 210mm; padding: 9mm 15mm 7mm; font: 8.6pt/1.37 Inter, "Segoe UI", sans-serif; color: #202320 }
   header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid #d0103a; padding-bottom: 3mm }
   header img { height: 10mm; display: block }
   h1 { font: 400 17pt/1.15 "Source Serif 4", Georgia, serif; margin: 0 0 1mm }
-  h2 { font: 400 11.5pt/1.2 "Source Serif 4", Georgia, serif; color: #d0103a; margin: 3mm 0 .8mm }
+  h2 { font: 400 11.5pt/1.2 "Source Serif 4", Georgia, serif; color: #d0103a; margin: 2.5mm 0 .7mm }
   p { margin: 0 0 1mm }
   a { color: inherit }
   ul { margin: 0; padding-left: 4mm }
-  li { margin-bottom: .6mm }
+  li { margin-bottom: .4mm }
   .meta { color: #555b58; font-size: 8.2pt; margin: 0 }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm }
   .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin: 1.5mm 0 }
   .flow div { border: 1px solid #d9ddd8; border-radius: 1.2mm; padding: 1.6mm 2mm; font-size: 8.1pt; line-height: 1.35 }
+  .flow.three { grid-template-columns: repeat(3, 1fr) }
   .flow b { display: block }
 </style>
 </head>
@@ -35,60 +35,58 @@
 </header>
 
 <h2>What it is</h2>
-<p>A private portal where institutional investors find Knight Frank opportunities worldwide by region, asset class, filter or plain-English question. They can unlock off-market deals with an NDA, download documents and contact their advisor. Advisors and admins get a staff area.</p>
+<p>A private portal where institutional investors find Knight Frank opportunities worldwide, unlock off-market deals with an NDA and meet their advisor. Investors, advisors and admins share one platform instead of emailed brochures.</p>
 
 <h2>Stack and architecture</h2>
-<p>Next.js 16, React 19 and TypeScript in one application, styled with Tailwind CSS and shadcn/ui, and hosted on Vercel. Filters live in the page address, so the filter panel, map and assistant always show the same search. The server checks role and NDA status before sending data, so a locked deal's details never reach the browser. Demo activity is kept in signed cookies and local storage.</p>
+<p>Next.js 16, React 19 and TypeScript in one application, styled with Tailwind CSS and shadcn/ui, and hosted on Vercel. Demo activity is kept in signed cookies and local storage.</p>
 
 <h2>How the AI works</h2>
 <div class="flow">
-  <div><b>1. Interpret</b>Claude Sonnet 5.5 turns the message into a structured request.</div>
-  <div><b>2. Execute</b>The portal's own code checks it and runs the search.</div>
+  <div><b>1. Interpret</b>Claude turns the message into a structured request.</div>
+  <div><b>2. Execute</b>The portal's own code runs the search.</div>
   <div><b>3. Respond</b>The app writes the counts, figures and rankings.</div>
   <div><b>4. Fact-check</b>AI commentary appears only if its claims match the data.</div>
 </div>
-<p>The assistant sends or saves nothing without a "yes", and never receives the details of a locked deal. If the AI is unavailable, a built-in keyword reader takes over. AI also pre-fills new listings from a brochure PDF, for staff to review.</p>
 
 <h2>Data</h2>
-<p>95 listings: 50 real UK ones transcribed from Knight Frank's October 2024 tracker (two sold, archived) and 45 fictional ones for the other regions, disclosed in the footer. Nine homes and new-build units were left out. Published figures are unchanged; four missing yields were calculated and are labelled as gross. Every decision is in the repository's cleaning log.</p>
+<p>95 listings: 50 real UK ones transcribed from Knight Frank's October 2024 tracker (two sold, archived) and 45 fictional ones for other regions, disclosed in the footer. Published figures are unchanged. Four yields were calculated and labelled as gross. A cleaning log in the repository records every decision.</p>
+
+<h2>What I built, and what sets it apart</h2>
+<p><b>Role-based access:</b> one sign-in page, three experiences. The server checks each person's role, not just the menu they see.</p>
+<div class="flow three">
+  <div><b>Investor</b>Search, compare, save, sign NDAs, download IMs, enquire and request meetings. Sees only their own activity.</div>
+  <div><b>Advisor</b>Own clients only: activity, enquiries, meetings, NDAs, and what needs attention.</div>
+  <div><b>Admin</b>All clients, plus adding, editing and archiving properties, and the user directory.</div>
+</div>
+<ul>
+  <li><b>Two-way meeting scheduling.</b> Investors request a call or viewing; advisors accept, decline or propose another time. Both time zones are shown and double bookings are blocked.</li>
+  <li><b>Advisors prepared for every call.</b> Each client page shows interests, favourites, NDAs, enquiries and mandate changes.</li>
+  <li><b>A mandate that works.</b> Investors can edit it at any time. It drives recommendations, marks matching deals and informs the AI's answers.</li>
+  <li><b>AI assistant.</b> Searches, compares, answers follow-ups, saves deals and requests meetings, all in plain English.</li>
+  <li><b>Brochure to listing.</b> AI reads a PDF and pre-fills the form for staff to review and publish.</li>
+  <li><b>Explore any way.</b> Eight regions, full filters, cards, list, map and side-by-side comparison, on desktop, tablet and phone.</li>
+  <li><b>Documents and records.</b> Branded IM and NDA PDFs, in-app notifications and an activity log for staff.</li>
+</ul>
 
 <h2>Key decisions</h2>
 <ul>
-  <li><b>Facts come from code, wording from AI.</b> In this setting, one invented yield would cost the investor's trust.</li>
-  <li><b>A small custom pipeline, not LangGraph.</b> Each turn is a short, fixed sequence, so a framework would add complexity without a benefit.</li>
-  <li><b>No database yet.</b> This put the time into the investor journey. The cost is that activity stays in one browser.</li>
-  <li><b>Photography over a 3D globe.</b> An early globe was replaced: photos with live counts are quicker to use.</li>
+  <li><b>Facts come from code, wording from AI.</b> One invented yield would cost an investor's trust, so AI commentary is checked.</li>
+  <li><b>Confidentiality is enforced, not just displayed.</b> Before an NDA, locked details reach neither the browser nor the AI.</li>
+  <li><b>One search drives everything.</b> Filters, map and assistant stay in step, and any view can be shared as a link.</li>
+  <li><b>The AI asks before it acts.</b> Saving a deal or requesting a meeting needs a clear "yes", and it can never sign an NDA.</li>
+  <li><b>AI only where it adds value.</b> The portal answers what it can itself, which cut AI calls by 40% across 60 simulated test scenarios. If the AI is unavailable, a built-in reader keeps search working.</li>
+  <li><b>Gaps in the data stay visible.</b> A missing income or size is shown as not stated, never estimated.</li>
+  <li><b>Investor journey before infrastructure.</b> I put the limited time into the experience first; the database comes next.</li>
 </ul>
 
 <h2>AI tools used</h2>
-<p><b>Claude Code</b> for planning, coding, transcribing the tracker and testing; I set the direction, chose the design and approved the decisions. <b>Claude Sonnet 5.5</b> inside the product, replacing Groq, whose free limits interrupted conversations. The region and sign-in images are AI-generated.</p>
+<p><b>Claude Code</b> for planning, coding, transcribing the tracker and testing (299 automated tests); I set the direction, chose the design and approved the decisions. <b>Claude Sonnet 5.5</b> inside the product, replacing Groq, whose free limits interrupted conversations. The region and sign-in images are AI-generated.</p>
 
-<div class="two">
-<div>
-<h2>Completed</h2>
-<ul>
-  <li>Sign-in by role, mandate set-up, eight-region overview</li>
-  <li>Cards, list and map; filters; comparison; favourites</li>
-  <li>AI search, follow-ups, comparison and requests</li>
-  <li>NDA, IM download, enquiries and meetings</li>
-  <li>Advisor and admin areas, with AI brochure pre-fill</li>
-  <li>Desktop, tablet and phone layouts; 299 automated tests</li>
-</ul>
-</div>
-<div>
 <h2>Not completed</h2>
-<ul>
-  <li>Shared database, so staff see only same-browser activity</li>
-  <li>Single sign-on, multi-factor sign-in, permanent audit log</li>
-  <li>Photo uploads and stored IM files (IMs are generated)</li>
-  <li>Legally reviewed e-signature: demo NDAs are auto-approved</li>
-  <li>Email notifications and live exchange rates</li>
-</ul>
-</div>
-</div>
+<p>A shared database (activity stays in one browser), SSO and multi-factor sign-in, a permanent audit log, photo uploads and stored IM files, legal e-signature (demo NDAs are auto-approved), email notifications and live exchange rates.</p>
 
 <h2>What I would build next</h2>
-<p><b>1.</b> Database, file storage and secure sign-in, which real client use depends on. <b>2.</b> Connections to Knight Frank's CRM, calendars and e-signature. <b>3.</b> Saved-search alerts and a portfolio view. <b>4.</b> Reporting for advisors on what investors search for and do not find.</p>
+<p><b>1.</b> Database, file storage and secure sign-in, which real client use depends on. <b>2.</b> Links to Knight Frank's CRM, calendars and e-signature. <b>3.</b> Saved-search alerts, a portfolio view, and reporting on what investors search for but cannot find.</p>
 
 <h2>Time spent</h2>
 <p>About 25 hours in total, from 16 to 18 December 2026.</p>
