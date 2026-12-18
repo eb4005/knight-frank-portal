@@ -2,8 +2,6 @@
 
 A working prototype of a private, login-only portal where institutional investors can find Knight Frank's commercial property opportunities worldwide. They choose a region and asset class, filter, ask an AI assistant, unlock off-market deals with an NDA, and contact their advisor. Knight Frank staff see client activity and manage listings.
 
-Built by Edwin for the Knight Frank AI Intern Technical Challenge, December 2026.
-
 - **Live prototype:** https://knight-frank-portal-psi.vercel.app
 - **One-page technical note:** [docs/technical-note.pdf](docs/technical-note.pdf)
 - **Decision log:** [NOTES.md](NOTES.md)
