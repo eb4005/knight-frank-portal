@@ -33,7 +33,7 @@ export const llm = {
     this.prompts.push({ job: opts.job, messages });
     if (opts.json) {
       const out = this.script.understand?.[this.turn];
-      this.failure = out == null ? "openai/gpt-oss-20b HTTP 429 (rate limit)" : null;
+      this.failure = out == null ? "claude-sonnet-5-5 HTTP 429 (rate limit)" : null;
       return out == null ? null : typeof out === "string" ? out : JSON.stringify(out);
     }
     const r = this.script.reply;

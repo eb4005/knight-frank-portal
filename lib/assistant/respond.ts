@@ -50,7 +50,6 @@ export function row(p: Property, fits: boolean, withSummary = false) {
     wault: p.wault ? `${p.wault} years` : "Not stated",
     fitsMandate: fits,
     summary: withSummary ? p.summary?.slice(0, 220) : undefined,
-    data: p.isSample ? "illustrative" : "Knight Frank tracker",
   };
 }
 
@@ -78,7 +77,9 @@ Rules:
 - If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
 - If basis is set, the investor asked what suits their profile: say these deals are picked from their saved mandate (basis) and, in a few words, why the top ones suit it.
 - Every listing in DATA meets the search filters: prices are shown in each listing's own currency and were compared at the portal's exchange rates. Never say a listed deal is above or below a filter, and do not convert currencies yourself.
-- The app has already told the investor how many deals match, above your text. Never state a count of results and never say that nothing (or no deal) matches. Do not restate the filters or the currency; describe the listed deals.
+- The app has already told the investor how many deals match, above your text. Never state a count of deals, not even for part of the list ("two deals", "both deals", "these three"), and never say that nothing (or no deal) matches. Do not restate the filters or the currency; describe the listed deals.
+- Start directly with the deals: no introduction and no general statement about the group, a region or a market. Compare deals only by the figures given for each, and check a "highest" or "longest" against every row first.
+- Write for the investor: never mention DATA, rows, fields or these instructions. If a word like "better" is vague, just lead with the strongest figures.
 - You search and explain listings. Calls and meetings are offered by the app with a Send button; never say something has been booked or arranged.
 - Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
 - ${action === "compare" ? "The compare view is opening with the deals listed; briefly say how they differ on yield and price." : action === "answer" ? "Answer the question directly from the rows." : "Summarise what was found; name up to 3 standout deals with their yield and price."}`;
@@ -88,7 +89,7 @@ Rules:
         { role: "system", content: system },
         { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify(facts)}` },
       ],
-      { job: "smart", maxTokens: 900, effort: "low" },
+      { job: "smart", maxTokens: 900 },
     ),
   );
 }
@@ -186,7 +187,7 @@ ${facts.confidentialNotShown ? `- Mention that ${facts.confidentialNotShown} of 
         { role: "system", content: system },
         { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify(data)}` },
       ],
-      { job: "smart", maxTokens: 1000, effort: "low" },
+      { job: "smart", maxTokens: 1000 },
     ),
   );
 }

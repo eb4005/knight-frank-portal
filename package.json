@@ -11,6 +11,7 @@
     "test:live": "vitest run --mode live"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "jose": "^6.3.1",

@@ -46,7 +46,7 @@ export async function extractDraft(text: string): Promise<{ draft: Draft; source
       { role: "system", content: SYSTEM },
       { role: "user", content: `Brochure text:\n"""\n${text}\n"""` },
     ],
-    { job: "smart", json: true, maxTokens: 2000, effort: "low" },
+    { job: "smart", json: true, maxTokens: 2000 },
   );
   if (reply) {
     try {

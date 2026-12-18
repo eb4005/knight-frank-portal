@@ -261,9 +261,7 @@ Keys for set:
     ...req.history.slice(-6).map((h) => ({ role: h.role, content: h.text }) as LlmMessage),
     { role: "user", content: `${context}\n\nMESSAGE: ${req.message}` },
   ];
-  // Low reasoning effort and room to answer: with less, the model sometimes spends
-  // every token thinking and Groq rejects the empty JSON (HTTP 400).
-  const text = await chat(messages, { job: "fast", json: true, maxTokens: 2500, effort: "low" });
+  const text = await chat(messages, { job: "fast", json: true, maxTokens: 1500 });
   if (!text) return null;
   let raw: { tool?: unknown; action?: unknown; filters?: Record<string, unknown>; targets?: unknown; about?: unknown; topic?: unknown; question?: unknown; options?: unknown } & RawOps;
   try {

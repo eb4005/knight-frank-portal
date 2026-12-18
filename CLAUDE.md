@@ -177,7 +177,7 @@ Brief keywords: **clean, sophisticated, visual, modern (not gimmicky), concise, 
 | Animation | **Framer Motion** |
 | Map view | Leaflet + OpenStreetMap tiles: property page map, and the portal's Cards / List / Map switch (`?view=`) |
 | Data | Real KF UK listings (Private Office tracker, Oct 2024) → `scripts/import-kf-tracker.mjs` → `data/kf-properties.json`; fictional listings for the other regions → `data/sample-properties.json`. Both served by `lib/properties.ts` |
-| AI | **Groq for now** (free tier; `openai/gpt-oss-20b` reads the question, `openai/gpt-oss-120b` writes the reply; key `GROQ_API_KEY`) via `app/api/assistant/route.ts`; switch to Claude when credits are bought (only `lib/assistant/llm.ts` changes). Built-in keyword fallback when no key or the API fails |
+| AI | **Claude Sonnet 5.5, low effort** (Edwin, 2026-12-18; official `@anthropic-ai/sdk`, key `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL`) via `app/api/assistant/route.ts`; the only AI client is `lib/assistant/llm.ts`. Groq was used until then. Built-in keyword fallback when no key or the API fails |
 | Auth | Signed session cookie (jose) + `proxy.ts` and server-side role checks; demo users in `data/users.json` |
 | Staff data | Activity, enquiries, staff reviews and admin listing changes in signed httpOnly cookies (`lib/signed-cookie.ts`); prototype only, one database later. PDF text via `unpdf` |
 | State | URL query params for filters; local storage (wrapped in try/catch) for favourites (code name `shortlist`, key `kf_shortlist_<user>`) and recently viewed; **signed httpOnly cookies per user for NDA status and the edited mandate** (so the server can trust them; see NOTES.md) |
@@ -264,4 +264,4 @@ Always keep a deployed, working version. Never leave the app broken between phas
 - [x] Property images: UK photos from the KF PDF; other regions CC0 stock labelled as samples
 - [ ] Display currency preference
 - [ ] Hosted database for the staff features: built on signed cookies for now (works in one browser; see NOTES.md "Staff area"). Neon Postgres via Vercel considered; needs Edwin's go-ahead
-- [ ] AI provider and API key: Groq connected 2026-12-17 with a temporary test key (in `.env.local` and Vercel). Edwin to replace the key, and later move to Claude
+- [ ] AI provider and API key: moved from Groq to Claude on 2026-12-18 with a temporary key. Edwin to replace the key (`.env.local` and Vercel)

@@ -171,7 +171,7 @@ export const REPORTED_CASES: Case[] = [
   {
     id: "R3",
     group: "reported",
-    title: "the five reported messages during a Groq rate limit (every AI call fails)",
+    title: "the five reported messages during an AI rate limit (every AI call fails)",
     start: MANDATE_START,
     ai: { understand: [null, null, null, null, null], reply: null },
     turns: REPORTED.map((t) => ({ ...t, expect: { ...t.expect, reply: [...(t.expect?.reply ?? []), /AI service didn't respond/] } })),

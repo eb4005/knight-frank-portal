@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/catalogue", () => ({ getCatalogue: async () => ({ added: [], overrides: {} }) }));
 vi.mock("@/lib/signed-cookie", () => ({ readSigned: async () => null, writeSigned: async () => {} }));
 
-// The AI is off unless a test scripts it (see llm-mock.ts). Nothing reaches Groq.
+// The AI is off unless a test scripts it (see llm-mock.ts). Nothing reaches Claude.
 vi.mock("@/lib/assistant/llm", () => ({
   aiConfigured: () => llm.enabled,
   chat: (messages: { role: string; content: string }[], opts: { job: "fast" | "smart"; json?: boolean }) => llm.handle(messages, opts),

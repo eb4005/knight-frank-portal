@@ -323,3 +323,9 @@ Fixes:
 - Replies: the count and any "nothing matches" line are always written by the app; the AI only adds commentary, and a text that quotes another count, says nothing matched, or quotes a filter amount in another currency is rejected for the built-in summary. A Groq failure is stated in the reply, never shown as an empty search. One retry on Groq's invalid-JSON error.
 - Not done: strict "less than" vs "at most". The portal's filters are inclusive (≤ / ≥); a strict bound would need new URL parameters, so replies state "≤" instead.
 Tests: 142 unit/regression tests (the 21 new ones: 4/21 passed on the deployed code, 21/21 after; plus B3/B4 from the live runs). Real AI: three runs of the five messages; the last full one was cut short by the Groq daily quota (all turns answered correctly by the built-in reader). Live test L14 added for when quota allows.
+
+### Assistant moved from Groq to Claude (2026-12-18)
+- Claude Sonnet 5.5 on low effort, through Anthropic's official SDK, now reads the messages, writes the replies and pre-fills listings from PDFs. Only `lib/assistant/llm.ts` talks to it; the key is `ANTHROPIC_API_KEY` (server only). Reason: Groq's free limits (per minute and per day) kept pushing conversations onto the built-in reader, and its small model returned unreadable JSON.
+- The built-in reader still answers if Claude is unavailable, and says so.
+- The AI is no longer told which listings are illustrative (it repeated it in replies; that disclosure belongs in the footer, property footnote and Research).
+- Checked with the real AI: 14/14 live tests, including the five reported messages.
