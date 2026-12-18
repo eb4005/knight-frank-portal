@@ -28,7 +28,7 @@
 <header>
   <div>
     <h1>Capital Access: technical note</h1>
-    <p class="meta">Edwin · Knight Frank AI Intern Technical Challenge · December 2026<br>
+    <p class="meta">Edwin · Knight Frank AI Intern Technical Challenge · <b>About 25 hours, 16 to 18 December 2026</b><br>
     <a href="https://knight-frank-portal-psi.vercel.app">knight-frank-portal-psi.vercel.app</a> · <a href="https://github.com/eb4005/knight-frank-portal">github.com/eb4005/knight-frank-portal</a></p>
   </div>
   <img src="../public/brand/knight-frank-logo.svg" alt="Knight Frank">
@@ -38,7 +38,13 @@
 <p>A private portal where institutional investors find Knight Frank opportunities worldwide, unlock off-market deals with an NDA and meet their advisor. Investors, advisors and admins share one platform instead of emailed brochures.</p>
 
 <h2>Stack and architecture</h2>
-<p>Next.js 16, React 19 and TypeScript in one application, styled with Tailwind CSS and shadcn/ui, and hosted on Vercel. Demo activity is kept in signed cookies and local storage.</p>
+<p>One Next.js 16 application (React 19, TypeScript, Tailwind CSS, shadcn/ui), hosted on Vercel.</p>
+<div class="flow">
+  <div><b>Server</b>Checks role and NDA status, and removes locked details.</div>
+  <div><b>Browser</b>Filters instantly. The page address holds the search.</div>
+  <div><b>Claude API</b>Called only from the server, so the key stays private.</div>
+  <div><b>Data</b>Listing files, signed cookies and browser storage.</div>
+</div>
 
 <h2>How the AI works</h2>
 <div class="flow">
@@ -49,9 +55,9 @@
 </div>
 
 <h2>Data</h2>
-<p>95 listings: 50 real UK ones transcribed from Knight Frank's October 2024 tracker (two sold, archived) and 45 fictional ones for other regions, disclosed in the footer. Published figures are unchanged. Four yields were calculated and labelled as gross. A cleaning log in the repository records every decision.</p>
+<p>95 listings: 50 real UK ones transcribed from Knight Frank's October 2024 tracker (two sold, archived) and 45 fictional ones for other regions, disclosed in the footer. Published figures are unchanged; four calculated yields are labelled.</p>
 
-<h2>What I built, and what sets it apart</h2>
+<h2>Features</h2>
 <p><b>Role-based access:</b> one sign-in page, three experiences. The server checks each person's role, not just the menu they see.</p>
 <div class="flow three">
   <div><b>Investor</b>Search, compare, save, sign NDAs, download IMs, enquire and request meetings. Sees only their own activity.</div>
@@ -61,7 +67,7 @@
 <ul>
   <li><b>Two-way meeting scheduling.</b> Investors request a call or viewing; advisors accept, decline or propose another time. Both time zones are shown and double bookings are blocked.</li>
   <li><b>Advisors prepared for every call.</b> Each client page shows interests, favourites, NDAs, enquiries and mandate changes.</li>
-  <li><b>A mandate that works.</b> Investors can edit it at any time. It drives recommendations, marks matching deals and informs the AI's answers.</li>
+  <li><b>A mandate that works.</b> Editable at any time, it drives recommendations, matching deals and the AI's answers.</li>
   <li><b>AI assistant.</b> Searches, compares, answers follow-ups, saves deals and requests meetings, all in plain English.</li>
   <li><b>Brochure to listing.</b> AI reads a PDF and pre-fills the form for staff to review and publish.</li>
   <li><b>Explore any way.</b> Eight regions, full filters, cards, list, map and side-by-side comparison, on desktop, tablet and phone.</li>
@@ -87,8 +93,5 @@
 
 <h2>What I would build next</h2>
 <p><b>1.</b> Database, file storage and secure sign-in, which real client use depends on. <b>2.</b> Links to Knight Frank's CRM, calendars and e-signature. <b>3.</b> Saved-search alerts, a portfolio view, and reporting on what investors search for but cannot find.</p>
-
-<h2>Time spent</h2>
-<p>About 25 hours in total, from 16 to 18 December 2026.</p>
 </body>
 </html>
