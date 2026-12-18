@@ -74,9 +74,8 @@ Rules:
 - Never invent properties, figures, tenants or facts. Copy figures character for character as given in DATA (write "€74m", not "€74 m"). If something isn't in DATA, say it isn't stated.
 - A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
 - Do not mention off-market or confidential deals at all; the app adds that line itself. "total" may include them, so describe the listed deals rather than quoting total.
-- If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
-- If basis is set, the investor asked what suits their profile: say these deals are picked from their saved mandate (basis) and, in a few words, why the top ones suit it.
-- Every listing in DATA meets the search filters: prices are shown in each listing's own currency and were compared at the portal's exchange rates. Never say a listed deal is above or below a filter, and do not convert currencies yourself.
+${facts.mandateFits != null ? `- ${facts.mandateFits} of the results fit the investor's mandate; you may say so.` : "- Don't mention the investor's mandate."}
+${facts.basis ? `- The investor asked what suits their profile and these deals were picked from their saved mandate (${facts.basis}): say in a few words why the top ones suit it.\n` : ""}- Every listing in DATA meets the search filters: prices are shown in each listing's own currency and were compared at the portal's exchange rates. Never say a listed deal is above or below a filter, and do not convert currencies yourself.
 - The app has already told the investor how many deals match, above your text. Never state a count of deals, not even for part of the list ("two deals", "both deals", "these three"), and never say that nothing (or no deal) matches. Do not restate the filters or the currency; describe the listed deals.
 - Start directly with the deals: no introduction and no general statement about the group, a region or a market. Compare deals only by the figures given for each, and check a "highest" or "longest" against every row first.
 - Write for the investor: never mention DATA, rows, fields or these instructions. If a word like "better" is vague, just lead with the strongest figures.
@@ -87,12 +86,15 @@ Rules:
     await chat(
       [
         { role: "system", content: system },
-        { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify(facts)}` },
+        { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify({ ...facts, basis: undefined, mandateFits: undefined })}` },
       ],
       { job: "smart", maxTokens: 900 },
     ),
   );
 }
+
+/** The AI talking about its own input ("basis is null", "in DATA") instead of to the investor. */
+export const leaksInstructions = (text: string) => /\bDATA\b|\bJSON\b|\bnull\b|\bundefined\b|\bbasis is\b|mandateFits|mandateCheck|fitsMandate|confidentialNotShown/.test(text);
 
 /** The result count and filters, written by the app from the search itself (never by the AI). */
 export function countLine(facts: Facts) {
@@ -122,6 +124,7 @@ const CCY_MARK: [string, RegExp][] = [
  * matched, or quote a filter amount in another currency.
  */
 export function contradiction(text: string, facts: Facts, f: Filters): string | null {
+  if (leaksInstructions(text)) return "mentions internal wording";
   const t = text.toLowerCase();
   if (facts.total > 0 && /\b(no|zero|none of the|nothing)\b[^.]{0,40}\b(propert|listing|deal|opportunit|result|match|asset|option)/.test(t)) return "claims nothing matched";
   if (/\bnothing (matches|matched|found)\b|\b0 (propert|listing|deal|opportunit|result)/.test(t) && facts.total > 0) return "claims nothing matched";

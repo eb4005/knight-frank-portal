@@ -329,3 +329,4 @@ Tests: 142 unit/regression tests (the 21 new ones: 4/21 passed on the deployed c
 - The built-in reader still answers if Claude is unavailable, and says so.
 - The AI is no longer told which listings are illustrative (it repeated it in replies; that disclosure belongs in the footer, property footnote and Research).
 - Checked with the real AI: 14/14 live tests, including the five reported messages.
+- Found by the live check after the switch and fixed the same day: (1) the safety rule that restores a region named in the message also restored Europe for "not just in Europe" (likely the real cause of the first reported bug); (2) a profile question after another search kept that search instead of starting from the mandate; (3) replies that mention the AI's own input ("basis is null") are now rejected.

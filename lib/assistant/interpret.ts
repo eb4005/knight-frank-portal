@@ -159,7 +159,9 @@ function withOwnWords(call: ToolCall, msg: string, asked: number | null | undefi
   if ((call.tool === "search" && !call.byMandate) || (call.tool === "compare" && call.filters)) {
     const f = call.filters!;
     if (asked) f.limit = asked;
-    const named = regionsIn(msg);
+    // Not a region the message leaves out or widens beyond ("not just Europe").
+    const geo = geography(normalise(msg));
+    const named = geo.anywhere ? [] : regionsIn(msg).filter((r) => !geo.excluded.includes(r));
     if (source === "ai" && named.length && !f.regions.length) f.regions = named;
   }
   return call;
@@ -309,12 +311,15 @@ Keys for set:
     case "mandate":
       // The mandate is the starting point for this search only; it is never edited.
       if (!mandate) return { tool: "search", filters, adjustments };
-      // Asked again in the middle of a search ("a better property that yields
-      // better, but not in Europe"), it refines that search, which already
-      // started from the mandate; otherwise the mandate is the starting point.
+      // It is the starting point, unless the open search already carries it and
+      // the message only changes something ("... but not in Europe").
       adjustments.length = 0;
-      const fromMandate = ops.mode === "new" || !ctx.req.history.length || state.lastAction !== "search";
-      return { tool: "search", filters: fromMandate ? applied(mandateFilters(mandate, d)) : filters, byMandate: fromMandate, adjustments: fromMandate ? adjustments : adjustmentsBefore };
+      const m = mandateFilters(mandate, d);
+      const carriesMandate =
+        m.assets.every((a) => ctx.prev.assets.includes(a)) && (["minPrice", "maxPrice", "minYield", "tenure"] as const).every((k) => m[k] === ctx.prev[k]);
+      const changes = ops.anywhere || ops.excludeRegions.length > 0 || ops.remove.length > 0 || Object.keys(ops.set).length > 0;
+      const fromMandate = ops.mode === "new" || !carriesMandate || !changes;
+      return { tool: "search", filters: fromMandate ? applied(m) : filters, byMandate: true, adjustments: fromMandate ? adjustments : adjustmentsBefore };
     case "clarify": {
       const options = Array.isArray(raw.options) ? raw.options.map(cleanOption).filter((o): o is string => !!o).slice(0, 3) : [];
       return options.length >= 2 ? { tool: "clarify", options } : { tool: "search", filters };

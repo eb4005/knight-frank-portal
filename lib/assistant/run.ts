@@ -3,7 +3,7 @@ import { parseFilters, type FilterDefaults, type Filters, type Listing, toQuery 
 import type { User } from "@/lib/types";
 import { execute, type Executed } from "./execute";
 import { interpret, type TurnContext } from "./interpret";
-import { contradiction, countLine, offMarketLine, respondAbout, respondResults, templateAbout, templateResults } from "./respond";
+import { contradiction, countLine, leaksInstructions, offMarketLine, respondAbout, respondResults, templateAbout, templateResults } from "./respond";
 import { sanitizeState, stateKey } from "./state";
 import type { AssistantRequest, AssistantResponse } from "./types";
 
@@ -98,7 +98,8 @@ async function respond(message: string, done: Executed, source: AssistantRespons
   if (draft.kind === "fixed") {
     reply = draft.reply;
   } else if (draft.kind === "about") {
-    const ai = await respondAbout(message, draft.facts);
+    const text = await respondAbout(message, draft.facts);
+    const ai = text && !leaksInstructions(text) ? text : null;
     by = ai ? "ai" : source === "ai" ? "fallback" : source;
     reply = ai ?? templateAbout(draft.facts);
   } else {

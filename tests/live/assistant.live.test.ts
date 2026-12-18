@@ -27,6 +27,7 @@ const LIVE: Case[] = [
     { say: "show me properties less than 100 millioon dollors", expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" } } },
     { say: "show me properties less than 100m", expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" }, notReply: [/€100m/] } },
   ] },
+  { id: "L15", group: "live", title: "profile question after another search uses the mandate", turns: [{ say: "Show me all logistics assets in Europe yielding above 6.5%" }, { say: "taking into consideration my profile which all properties would you suggest?", expect: { consistent: true, params: { minPrice: "50", maxPrice: "200", minYield: "6" }, notReply: [/null|basis is|DATA/] } }] },
   { id: "L13", group: "live", title: "P2: something cheaper", turns: [{ say: EU }, { say: "something cheaper", expect: { params: { sort: "price-asc" } } }] },
 ];
 
