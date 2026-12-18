@@ -71,18 +71,18 @@ export function CommandBar({ items, userId, investor = false }: { items: SearchI
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden h-10 w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-sm text-muted-foreground transition-colors hover:border-ink/40 md:flex"
+        className="hidden h-10 w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-sm text-muted-foreground transition-colors hover:border-ink/40 md:flex lg:max-xl:hidden"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 truncate">Search properties, cities, tenants…</span>
         <kbd className="rounded border px-1.5 font-sans text-[11px] text-muted-foreground">⌘K</kbd>
       </button>
-      {/* Phones: an icon in the header instead of the full bar. */}
+      {/* Phones, and small laptops where the menu needs the room: an icon instead of the full bar. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open search"
-        className="flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-warm md:hidden"
+        className="flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-warm md:max-lg:hidden xl:hidden"
       >
         <Search className="size-5" aria-hidden />
       </button>

@@ -85,7 +85,7 @@ export async function AppHeader({ user }: { user: User }) {
         <ProductMark href={homeFor(user.role)} />
         <NavLinks items={items} userId={user.id} showCount={investor} />
         <div className="ml-auto flex items-center gap-3">
-          <div className="md:w-[280px] xl:w-[360px]">
+          <div className="md:w-[280px] lg:w-auto xl:w-[260px] min-[1360px]:w-[360px]">
             <CommandBar items={await buildSearchIndex(user)} userId={user.id} investor={investor} />
           </div>
           <NotificationBell items={notes.items} unread={notes.unread} />

@@ -33,7 +33,7 @@ export function NavLinks({ items, userId, showCount }: { items: NavItem[]; userI
   const pathname = usePathname();
   const label = useLabel(userId, showCount);
   return (
-    <nav aria-label="Main" className="hidden h-full items-stretch gap-7 lg:flex">
+    <nav aria-label="Main" className="hidden h-full items-stretch gap-5 lg:flex xl:gap-7">
       {items.map((item) => {
         const on = isActive(item.href, pathname);
         return (

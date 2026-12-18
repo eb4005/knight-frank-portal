@@ -357,3 +357,9 @@ Decided by Edwin: keep the custom TypeScript pipeline and Claude Sonnet 5.5 (low
 - **Cost:** on the 60 audit scenarios, AI calls fell from 163 to 97 and turns needing two calls from 72 to 5 (scripted AI; counts, not a bill). The instructions are now identical for everyone and marked for Claude's prompt cache. After two failures in a row the AI is left alone for 30 seconds.
 - **Tests:** the 60 audit scenarios are in `tests/assistant/audit.test.ts` (39/60 before, 60/60 after) and 81 new ones in `corrections.test.ts`. They run the real AI client on a fake SDK with the network blocked. Two fixtures changed, no expected results: A3 now marks its question as asking for analysis (simple searches no longer ask Claude for text), and C8 uses a deal whose WAULT really isn't stated (the audit's sentence about Randstad was false; it is now a must-reject test).
 - **Also found and fixed in the browser:** a message typed before the last answer's page had opened was read against the old page.
+
+### Final check, small-screen header fix, README and technical note (2026-12-18)
+- Every feature was run through again in a real browser for all three roles with the AI key removed, so no AI credit was used.
+- **Found and fixed:** the top bar was too wide at 1024px for everyone (small laptops, tablets held sideways), and at 1280px for staff. The search box now becomes an icon between 1024 and 1279px and is narrower up to 1359px, and the menu links sit closer together.
+- All pages were then checked for sideways scrolling and cut-off text at 360, 390, 768, 820, 1024, 1100, 1180, 1279, 1280 and 1366px. The main investor journey was also completed by touch at phone (390px) and tablet (820px) size. This was browser simulation: a real phone and Safari still need a check.
+- README rewritten. The technical note is `docs/technical-note.pdf`, made from `docs/technical-note.html`; it must stay on one page. The hours still need adding.
