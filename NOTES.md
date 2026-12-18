@@ -307,3 +307,19 @@ Running log of decisions, AI tool usage and hours, used for the technical note.
 - New "clarify" action: "hotels in Dubai and offices in London" → "Which would you like first: hotels in Dubai or offices in London?"
 - Tests: the 8 P2 regression cases now pass (mocked AI); 119/119 unit + regression; live AI suite 13/13 (4 new P2 phrasings). Note: the app's own limit of 12 AI requests a minute per user makes fast back-to-back live tests fall back to the rules; space them out.
 - Still to do (P3): saving from the chat, a confirmed chat request creating a real meeting; LangGraph would fit the confirm-and-resume step.
+
+### Chatbot fixes after Edwin's reported conversation (2026-12-18, not deployed yet)
+Reported: five messages gave a kept Europe filter, "not in Europe" → Rest of the World, and "zero results" replies next to a "View 1 result" link in a silently switched currency.
+Root causes found (traced turn by turn with a new development-only log, `[assistant:trace]`):
+- The AI returned the whole filter set each turn and had no way to say "exclude" or "drop the region", so it guessed (Rest of the World) or kept everything (Europe, the mandate's €50m minimum).
+- A mandate request always restarted from the mandate, ignoring "need not be just in Europe".
+- Changing currency re-read the kept €50m minimum as $50m; a remembered currency preference could also replace the typed one without converting.
+- The AI wrote the result count itself and could contradict the search (said "none" with 1 result, "two" with four).
+- The built-in reader (used whenever Groq fails) ignored "not", "need not be just", "yield less than 6" without %, and misspellings ("millioon dollors").
+- Groq contributed: the free tier's per-minute token limit (about 3 messages a minute) and daily quota send turns to the built-in reader mid-conversation, and the 20b model sometimes returns JSON Groq rejects (HTTP 400). Production keeps logs for 30 minutes only, so the original turns couldn't be read back.
+Fixes:
+- `lib/assistant/operations.ts`: one place that applies filter operations: refine or new (RETAIN/RESET), set (SET/REPLACE), remove, excludeRegions (EXCLUDE), anywhere. Kept bounds are converted with the portal's FX rates when the currency changes; amounts without a currency inherit the current one; a new maximum below a kept minimum drops the minimum (and says so). The AI returns these operations; numbers it sets must appear in the message.
+- Built-in reader: misspellings, yields without %, exclusions incl. lists ("outside Europe and the UK"), "not just / anywhere / globally".
+- Replies: the count and any "nothing matches" line are always written by the app; the AI only adds commentary, and a text that quotes another count, says nothing matched, or quotes a filter amount in another currency is rejected for the built-in summary. A Groq failure is stated in the reply, never shown as an empty search. One retry on Groq's invalid-JSON error.
+- Not done: strict "less than" vs "at most". The portal's filters are inclusive (≤ / ≥); a strict bound would need new URL parameters, so replies state "≤" instead.
+Tests: 142 unit/regression tests (the 21 new ones: 4/21 passed on the deployed code, 21/21 after; plus B3/B4 from the live runs). Real AI: three runs of the five messages; the last full one was cut short by the Groq daily quota (all turns answered correctly by the built-in reader). Live test L14 added for when quota allows.

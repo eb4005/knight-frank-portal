@@ -54,7 +54,7 @@ export async function execute(call: ToolCall, ctx: TurnContext): Promise<Execute
     case "search":
       return search(call, ctx);
     case "compare":
-      return call.ids ? compareIds(call.ids, ctx) : compareSearch(call.filters ?? ctx.prev, ctx);
+      return call.ids ? compareIds(call.ids, ctx) : compareSearch(call.filters ?? ctx.prev, ctx, call.adjustments);
     case "explain":
       return explain(call, ctx);
     case "save":
@@ -128,7 +128,7 @@ function search(call: Extract<ToolCall, { tool: "search" }>, ctx: TurnContext): 
   const m = ctx.user.role === "investor" ? ctx.user.mandate : undefined;
   const basis = call.byMandate && m ? describeMandate(m) : null;
   return {
-    draft: { kind: "results", action: "search", facts: facts(f, r, ctx, r.open.slice(0, 6), { basis }), filters: f, note: "", offMarket: r.lockedInResults + r.lockedHidden },
+    draft: { kind: "results", action: "search", facts: facts(f, r, ctx, r.open.slice(0, 6), { basis }), filters: f, note: adjusted(call.adjustments), offMarket: r.lockedInResults + r.lockedHidden },
     response: { href: portalHref(f, ctx), count: r.all.length },
     state: {
       ...state,
@@ -144,7 +144,7 @@ function search(call: Extract<ToolCall, { tool: "search" }>, ctx: TurnContext): 
 }
 
 /** "Compare logistics in Europe": the top open results of a search. */
-function compareSearch(input: Filters, ctx: TurnContext): Executed {
+function compareSearch(input: Filters, ctx: TurnContext, adjustments?: string[]): Executed {
   const f = withPrefs(input, ctx);
   const r = results(f, ctx);
   const ids = r.open.slice(0, Math.min(f.limit ?? MAX_COMPARE, MAX_COMPARE)).map((l) => l.property.id);
@@ -153,6 +153,7 @@ function compareSearch(input: Filters, ctx: TurnContext): Executed {
   else if (f.limit === 1) note = "Comparing needs at least two deals, so the top one is shown in the portal instead.";
   else if (ids.length < 2) note = "There are fewer than two open deals to compare, so the results are shown in the portal instead.";
   else if (f.limit && f.limit > MAX_COMPARE) note = `The compare view shows up to ${MAX_COMPARE} deals at once, so these are the first ${MAX_COMPARE}.`;
+  note = [adjusted(adjustments), note].filter(Boolean).join(" ");
   const comparing = ctx.user.role === "investor" && f.limit !== 1 && ids.length >= 2;
   const rows = comparing ? r.open.slice(0, ids.length) : r.open.slice(0, 6);
   const base = { ...ctx.state, filters: toQuery(f, ctx.d), shownIds: resultIds(r.all), prefs: nextPrefs(ctx) };
@@ -365,7 +366,14 @@ function withPrefs(f: Filters, ctx: TurnContext): Filters {
   const own = parseMessage(ctx.req.message, parseFilters(new URLSearchParams(""), ctx.d), ctx.d).filters;
   return {
     ...f,
-    ccy: own.ccy === ctx.d.ccy && f.ccy === ctx.d.ccy && prefs.ccy ? prefs.ccy : f.ccy,
+    // The currency is never swapped here: amounts are typed in f.ccy, and a
+    // change of currency is converted where the filters are built (operations.ts).
+    ccy: f.ccy,
     sort: own.sort === ctx.d.sort && f.sort === ctx.d.sort && prefs.sort ? prefs.sort : f.sort,
   };
+}
+
+/** What the app changed on its own while applying the request, said plainly. */
+function adjusted(a?: string[]) {
+  return a?.length ? `I ${a.join(" and ")}.` : "";
 }

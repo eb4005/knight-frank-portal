@@ -1,4 +1,4 @@
-import type { Case } from "./harness";
+import type { Case, Turn } from "./harness";
 
 // The assistant's regression set: 80 cases plus the 11-turn demo conversation.
 // Expectations describe what the investor should see (filters, compare ids,
@@ -127,6 +127,77 @@ export const CASES: Case[] = [
   { id: "79", group: "staff", title: "advisor can't open compare", who: "advisor", turns: [{ say: "compare logistics in Europe", expect: { reply: [/investor view/] } }] },
   { id: "80", group: "outage", title: "AI failing falls back to the same search", ai: { understand: [null], reply: null }, turns: [{ say: "logistics in Europe above 6%", expect: { route: "portal", params: { region: "europe", asset: "industrial", minYield: "6" } } }] },
   { id: "81", group: "nda", title: "comparing the last two cards (off-market) is refused without details", turns: [{ say: EU_IND }, { say: "compare the last two", expect: { route: "stay", reply: [/off-market/, /NDA/], noLeak: true } }] },
+];
+
+// ── Edwin's reported conversation (2026-12-18) and filter management ──
+// Sarah's mandate: Europe, Industrial & Logistics, €50–200m, yield ≥ 6%. The
+// conversation starts on her mandate search, as in the report.
+const R1 = "take me to a better property that would suite me, it need not be just in europe";
+const R2 = "take me to a better property that yields better, but not in europe";
+const R3 = "show me better properties with yield less than 6";
+const R4 = "show me properties less than 100 millioon dollors";
+const R5 = "show me properties less than 100m";
+const MANDATE_START = "region=europe&asset=industrial&minPrice=50&maxPrice=200&minYield=6";
+const NOT_EUROPE = "asia,australia,uk,usa,africa,middle-east,rest-of-world";
+/** The five turns' expectations, the same with the AI (mocked) and without it. */
+const REPORTED: Turn[] = [
+  { say: R1, expect: { route: "portal", consistent: true, params: { region: null, asset: "industrial", minYield: "6", minPrice: "50", maxPrice: "200" } } },
+  { say: R2, expect: { consistent: true, params: { region: NOT_EUROPE, sort: "yield-desc", asset: "industrial" } } },
+  { say: R3, expect: { consistent: true, params: { region: NOT_EUROPE, maxYield: "6", minYield: null }, reply: [/removed the earlier minimum yield of 6%/] } },
+  { say: R4, expect: { consistent: true, params: { ccy: "USD", maxPrice: "100", region: NOT_EUROPE, maxYield: "6" }, reply: [/converted to [\d.]+m USD/], notReply: [/€100m/] } },
+  { say: R5, expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" }, notReply: [/€100m/, /EUR/] } },
+];
+
+export const REPORTED_CASES: Case[] = [
+  {
+    id: "R1",
+    group: "reported",
+    title: "the five reported messages (AI mocked as filter operations; AI replies that contradict the count are rejected)",
+    start: MANDATE_START,
+    ai: {
+      understand: [
+        { tool: "mandate", anywhere: true },
+        { tool: "search", mode: "refine", excludeRegions: ["europe"], set: { sort: "yield-desc" } },
+        { tool: "search", mode: "refine", set: { maxYield: 6 } },
+        { tool: "search", mode: "refine", set: { maxPrice: 100, currency: "USD" } },
+        { tool: "search", mode: "refine", set: { maxPrice: 100 } },
+      ],
+      // The failure from the report: the model says nothing matched, or quotes euros.
+      reply: "Sorry, no properties match your criteria under €100m.",
+    },
+    turns: REPORTED,
+  },
+  { id: "R2", group: "reported", title: "the five reported messages with the AI unavailable (built-in reader)", start: MANDATE_START, turns: REPORTED },
+  {
+    id: "R3",
+    group: "reported",
+    title: "the five reported messages during a Groq rate limit (every AI call fails)",
+    start: MANDATE_START,
+    ai: { understand: [null, null, null, null, null], reply: null },
+    turns: REPORTED.map((t) => ({ ...t, expect: { ...t.expect, reply: [...(t.expect?.reply ?? []), /AI service didn't respond/] } })),
+  },
+  // Geography
+  { id: "G1", group: "geography", title: "fresh global search under USD 100m", turns: [{ say: "show me properties anywhere under 100 million dollars", expect: { consistent: true, params: { region: null, ccy: "USD", maxPrice: "100" } } }] },
+  { id: "G2", group: "geography", title: "explicitly removing the region keeps the rest", turns: [{ say: EU_IND }, { say: "show me these anywhere in the world", expect: { params: { region: null, asset: "industrial" } } }] },
+  { id: "G3", group: "geography", title: "excluding two regions", turns: [{ say: "logistics outside Europe and the UK", expect: { consistent: true, params: { region: "asia,australia,usa,africa,middle-east,rest-of-world", asset: "industrial" } } }] },
+  { id: "G4", group: "geography", title: "not in Europe is never Rest of the World (AI mocked)", ai: { understand: [{ tool: "search", set: { assets: ["hotels"] }, excludeRegions: ["europe"], mode: "new" }], reply: "Hotels outside Europe." }, turns: [{ say: "hotels not in europe", expect: { params: { region: NOT_EUROPE, asset: "hotels" } } }] },
+  { id: "G5", group: "geography", title: "excluding within a chosen set", turns: [{ say: "hotels in Asia or the Middle East" }, { say: "but not in the middle east", expect: { params: { region: "asia", asset: "hotels" } } }] },
+  // Money
+  { id: "M1", group: "money", title: "currency inherited by a bare amount", who: "james", turns: [{ say: "UK offices under €60m" }, { say: "only freehold", expect: { params: { ccy: "EUR", maxPrice: "60", tenure: "freehold" } } }, { say: "under 40m", expect: { params: { ccy: "EUR", maxPrice: "40" } } }] },
+  { id: "M2", group: "money", title: "changing currency converts the kept bound", turns: [{ say: "logistics in Europe between €50m and €150m" }, { say: "under 120 million dollars", expect: { params: { ccy: "USD", maxPrice: "120" }, reply: [/minimum price of 50m EUR, converted to [\d.]+m USD/] } }] },
+  { id: "M3", group: "money", title: "a new maximum yield drops a conflicting minimum", turns: [{ say: "logistics in Europe above 7%" }, { say: "below 6%", expect: { params: { maxYield: "6", minYield: null } } }] },
+  { id: "M4", group: "money", title: "a yield range asked for is kept (AI mocked)", ai: { understand: [{ tool: "search", mode: "new", set: { assets: ["industrial"], minYield: 5, maxYield: 7 } }], reply: "Range." }, turns: [{ say: "logistics yielding between 5 and 7 percent", expect: { params: { minYield: "5", maxYield: "7" } } }] },
+  { id: "M5", group: "money", title: "at least 7 percent; between 50m and 100m", turns: [{ say: "logistics in Europe at least 7 percent between 50m and 100m", expect: { params: { minYield: "7", minPrice: "50", maxPrice: "100" } } }] },
+  // The single authoritative result
+  { id: "A1", group: "result", title: "zero results: the app says so, the AI is not asked", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["africa"], assets: ["hotels"], maxPrice: 1, currency: "USD" } }], reply: "Here are some great hotels." }, turns: [{ say: "hotels in africa under $1m", expect: { count: 0, consistent: true, notReply: [/great hotels/] } }] },
+  { id: "A2", group: "result", title: "exactly one result: an AI reply saying none is rejected", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"], countries: ["Germany"], maxPrice: 150, currency: "EUR" } }], reply: "There are no properties that match." }, turns: [{ say: "any logistics in germany under €150m?", expect: { count: 1, consistent: true, reply: [/1 opportunity matches/, /Rhine Gateway/] } }] },
+  { id: "A3", group: "result", title: "several results: the AI's commentary is kept under the app's count", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"] } }], reply: "Coslada stands out on yield." }, turns: [{ say: EU_IND, expect: { consistent: true, reply: [/Coslada stands out/] } }] },
+  { id: "A4", group: "result", title: "an AI reply with a wrong count is rejected", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"] } }], reply: "Two properties match your search." }, turns: [{ say: EU_IND, expect: { consistent: true, notReply: [/Two properties match/] } }] },
+  // Bad AI output
+  { id: "B1", group: "invalid", title: "unreadable AI output falls back with a notice", ai: { understand: ["{not json"], reply: null }, turns: [{ say: "logistics in Europe above 6%", expect: { params: { region: "europe", minYield: "6" }, reply: [/AI service didn't respond/] } }] },
+  { id: "B3", group: "invalid", title: "a threshold the investor never stated is ignored", start: "region=europe&asset=industrial", ai: { understand: [{ tool: "search", mode: "refine", set: { minYield: 7.1, sort: "yield-desc" } }], reply: "Done." }, turns: [{ say: "show me ones that yield better", expect: { params: { minYield: null, sort: "yield-desc", region: "europe" } } }] },
+  { id: "B4", group: "invalid", title: "operations nested inside set are still applied; a repeated mandate request refines", start: MANDATE_START, ai: { understand: [{ tool: "mandate", anywhere: true }, { tool: "mandate", mode: "refine", set: { excludeRegions: ["europe"], sort: "yield-desc" } }], reply: "Four properties meet your criteria." }, turns: [{ say: R1 }, { say: R2, expect: { consistent: true, params: { region: NOT_EUROPE, sort: "yield-desc" }, notReply: [/Four properties/] } }] },
+  { id: "B2", group: "invalid", title: "invalid tool arguments are ignored", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"] } }, { tool: "search", set: { regions: ["mars"], minYield: "abc", tenure: "forever" }, remove: ["everything"], excludeRegions: ["narnia"] }], reply: "Done." }, turns: [{ say: EU_IND }, { say: "something odd", expect: { params: { region: "europe", asset: "industrial", minYield: null, tenure: null } } }] },
 ];
 
 /** The same follow-up after two different comparisons must not reuse a cached answer. */

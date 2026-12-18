@@ -8,9 +8,9 @@ import type { ContactDetails } from "./state";
 
 export type ToolCall =
   /** Find deals: updates the portal. `byMandate`: picked from the saved mandate. */
-  | { tool: "search"; filters: Filters; byMandate?: boolean; keywordOnly?: boolean }
+  | { tool: "search"; filters: Filters; byMandate?: boolean; keywordOnly?: boolean; adjustments?: string[] }
   /** Open the compare view: either deals already in play (`ids`) or the top results of `filters`. */
-  | { tool: "compare"; ids?: string[]; filters?: Filters }
+  | { tool: "compare"; ids?: string[]; filters?: Filters; adjustments?: string[] }
   /** Answer a question about specific deals (results, focus, favourites or the open page). */
   | { tool: "explain"; ids: string[]; about: "results" | "saved" | "this" }
   /** Start or update a call/viewing request; nothing is sent until the investor confirms. */

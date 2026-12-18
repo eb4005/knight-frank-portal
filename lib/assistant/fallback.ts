@@ -1,5 +1,6 @@
+import { reconcile } from "./operations";
 import type { FilterDefaults, Filters, SortId } from "@/lib/filters";
-import type { AssetClassId, RegionId } from "@/lib/taxonomy";
+import { REGIONS, type AssetClassId, type RegionId } from "@/lib/taxonomy";
 import type { Currency } from "@/lib/types";
 import type { Action, Intent } from "./intent";
 
@@ -135,7 +136,7 @@ const before = (text: string, at: number) => text.slice(Math.max(0, at - 22), at
  * text search for it (so "offices in Manchester" finds Manchester, not the whole UK).
  */
 export function parseMessage(message: string, prev: Filters, d: FilterDefaults, cities: string[] = []): Intent {
-  const t = message.toLowerCase().replace(/\s+/g, " ").trim();
+  const t = normalise(message);
   // Whole-word match on letters and digits only ("st. albans" ≈ "st albans").
   const words = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
   const city = cities.find((c) => words(t).includes(words(c)));
@@ -144,7 +145,10 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   if (/\bcompare\b/.test(t)) action = "compare";
   else if (/^(why|how come|explain|what makes|tell me (more )?about|which (one|of these))/.test(t)) action = "answer";
 
-  const regions = found(t, REGION_WORDS);
+  // Regions named to be left out ("not in Europe", "outside the UK") or widened
+  // beyond ("not just Europe", "anywhere"): never read as a region to search.
+  const geo = geography(t);
+  const regions = found(t, REGION_WORDS).filter((r) => !geo.excluded.includes(r) && !geo.widened.includes(r));
   const assets = found(t, ASSET_WORDS);
   // A follow-up ("now only freehold", "and above 7%") refines the current view;
   // a new request with its own region or asset class starts fresh.
@@ -152,9 +156,12 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
     action === "answer" ||
     /^(now|only|just|also|and|but|then|what about|how about|show only|same|of these|those)\b/.test(t) ||
     (regions.length === 0 && assets.length === 0);
+  // A new search keeps the currency the investor was working in.
   const f: Filters = followUp
     ? { ...prev }
-    : { regions: [], countries: [], assets: [], q: "", ccy: d.ccy, sort: d.sort };
+    : { regions: [], countries: [], assets: [], q: "", ccy: prev.ccy, sort: d.sort };
+  const prior = { ...f };
+  const set: Partial<Filters> = {};
 
   if (regions.length) {
     f.regions = regions;
@@ -176,24 +183,24 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   const minYield =
     t.match(/(?:above|over|more than|greater than|at least|minimum|min\.?|>=?|from)\s*(\d+(?:\.\d+)?)\s*%/) ??
     t.match(/(\d+(?:\.\d+)?)\s*%\s*(?:\+|plus|or (?:more|above|higher))/);
-  const maxYield = t.match(/(?:below|under|less than|up to|maximum|max\.?|<=?)\s*(\d+(?:\.\d+)?)\s*%/);
-  if (minYield) f.minYield = Number(minYield[1]);
-  if (maxYield) f.maxYield = Number(maxYield[1]);
+  const maxYield = t.match(/(?:below|under|less than|up to|at most|no more than|maximum|max\.?|<=?)\s*(\d+(?:\.\d+)?)\s*%/);
+  if (minYield) f.minYield = set.minYield = Number(minYield[1]);
+  if (maxYield) f.maxYield = set.maxYield = Number(maxYield[1]);
 
   // Price: currency first, then bounds by the word before each amount.
   const currency = found(t, CURRENCY_WORDS)[0];
   const money = amounts(t);
   if (money.length) {
-    if (currency) f.ccy = currency;
+    if (currency) f.ccy = set.ccy = currency;
     const between = t.match(/between\s/);
     if (between && money.length >= 2) {
-      f.minPrice = Math.min(money[0].value, money[1].value);
-      f.maxPrice = Math.max(money[0].value, money[1].value);
+      f.minPrice = set.minPrice = Math.min(money[0].value, money[1].value);
+      f.maxPrice = set.maxPrice = Math.max(money[0].value, money[1].value);
     } else {
       for (const m of money) {
         const ctx = before(t, m.at);
-        if (/(under|below|less than|up to|max(imum)?|no more than|<|cheaper than|within)\s*\S*\s*$/.test(ctx)) f.maxPrice = m.value;
-        else if (/(over|above|more than|at least|min(imum)?|from|>|larger than)\s*\S*\s*$/.test(ctx)) f.minPrice = m.value;
+        if (/(under|below|less than|up to|at most|max(imum)?|no more than|<|cheaper than|within)\s*\S*\s*$/.test(ctx)) f.maxPrice = set.maxPrice = m.value;
+        else if (/(over|above|more than|at least|min(imum)?|from|>|larger than)\s*\S*\s*$/.test(ctx)) f.minPrice = set.minPrice = m.value;
       }
     }
   }
@@ -202,12 +209,23 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   else if (/\bleasehold\b/.test(t)) f.tenure = "leasehold";
 
   let sort: SortId | undefined;
-  if (/highest[- ]yield|best[- ]yield|top yield|by yield|highest[- ]yielding|highest returns?/.test(t)) sort = "yield-desc";
+  if (/highest[- ]yield|(best|better|higher)[- ]yield|yields? (better|higher|more)|top yield|by yield|highest[- ]yielding|highest returns?/.test(t)) sort = "yield-desc";
   else if (/cheapest|lowest price|least expensive|smallest/.test(t)) sort = "price-asc";
   else if (/most expensive|largest|biggest|highest price/.test(t)) sort = "price-desc";
   else if (/highest income|most income/.test(t)) sort = "income-desc";
   else if (/newest|latest|most recent/.test(t)) sort = "newest";
   if (sort) f.sort = sort;
+
+  // Geography: leave out excluded regions, or drop the restriction.
+  if (geo.anywhere) { f.regions = []; f.countries = []; }
+  if (geo.excluded.length) {
+    const start = f.regions.length ? f.regions : (REGIONS.map((r) => r.id) as RegionId[]);
+    f.regions = start.filter((r) => !geo.excluded.includes(r));
+    f.countries = [];
+  }
+  if (f.regions.length === REGIONS.length) f.regions = [];
+  // Inherit or convert the currency; drop a kept bound the new one contradicts.
+  const adjustments = reconcile(prior, f, set);
 
   const top = requestedCount(t);
   if (top) f.limit = top;
@@ -216,6 +234,7 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Nothing recognised at all: treat the message as a keyword search (a name, city or tenant).
   const recognised =
     city || regions.length || assets.length || countries.length || minYield || maxYield || money.length || sort || top ||
+    geo.anywhere || geo.excluded.length ||
     /freehold|leasehold/.test(t);
   const keywordOnly = action === "search" && !recognised;
   if (keywordOnly) {
@@ -227,5 +246,47 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
     f.q = "";
   }
 
-  return { action, filters: f, keywordOnly };
+  return { action, filters: f, keywordOnly, adjustments };
+}
+
+/** Lower case, single spaces, and common misspellings of money and yield words. */
+export function normalise(message: string) {
+  return (
+    message
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/\bmil+i?o+n?s?\b|\bmil+on?s?\b|\bmio\b/g, "million")
+      .replace(/\bbil+i?o+n?s?\b/g, "billion")
+      .replace(/\bdol+[aoe]r?s?\b|\bdol+a?ers?\b/g, "dollars")
+      .replace(/\beur?o?s\b/g, "euros")
+      .replace(/\s*(per ?cent|pct|percent)\b/g, "%")
+      // "yield less than 6" / "yielding at least 7": a yield is a percentage.
+      .replace(/(\byield\w*\b[^\d%]{0,25}?)(\d+(?:\.\d+)?)(?![\d.]*\s*(?:%|m\b|mn\b|bn\b|b\b|k\b|million|billion|thousand|sq|years?))/g, "$1$2%")
+  );
+}
+
+/** Regions the message leaves out or widens beyond, and whether it drops the geography. */
+export function geography(t: string) {
+  const excluded: RegionId[] = [];
+  const widened: RegionId[] = [];
+  // In the order they appear, so "outside Europe and the UK" excludes both.
+  const hits = REGION_WORDS.flatMap(([id, re]) => {
+    const m = re.exec(t);
+    return m ? [{ id, at: m.index, end: m.index + m[0].length }] : [];
+  }).sort((x, y) => x.at - y.at);
+  let prev: { kind: "excluded" | "widened" | null; end: number } = { kind: null, end: 0 };
+  for (const h of hits) {
+    const lead = t.slice(Math.max(0, h.at - 30), h.at);
+    const listed = prev.kind && /^\s*(,|and|or|nor)\s+(the\s+|in\s+)*$/.test(t.slice(prev.end, h.at));
+    let kind: "excluded" | "widened" | null = null;
+    if (listed) kind = prev.kind;
+    else if (/\b(not|need not be|needn'?t be|doesn'?t have to be|does not have to be)\s+(just|only|necessarily)\s+(in\s+|the\s+)*$|\bbeyond\s+(the\s+)?$|\bas well as\s+(the\s+)?$/.test(lead)) kind = "widened";
+    else if (/\b(not|outside|excluding|exclude|except|other than|apart from|anywhere but|but not|no)\s+(of\s+|in\s+|the\s+)*$/.test(lead)) kind = "excluded";
+    if (kind === "excluded") excluded.push(h.id);
+    if (kind === "widened") widened.push(h.id);
+    prev = { kind, end: h.end };
+  }
+  const anywhere = widened.length > 0 || /\b(anywhere|globally|global|worldwide|world ?wide|all regions|any region|everywhere|any ?where in the world)\b/.test(t) && !/\banywhere but\b/.test(t);
+  return { excluded, widened, anywhere };
 }

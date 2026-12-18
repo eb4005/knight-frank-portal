@@ -3,7 +3,7 @@ import { placeName } from "@/components/property-card";
 import { SORTS, type Filters, type SortId } from "@/lib/filters";
 import { formatIncome, formatMoney, formatPrice, formatSize, formatYieldOf, priceLabel } from "@/lib/format";
 import { mandateFit } from "@/lib/recommend";
-import { assetClassLabel, regionLabel } from "@/lib/taxonomy";
+import { assetClassLabel, REGIONS, regionLabel } from "@/lib/taxonomy";
 import type { Mandate, Property } from "@/lib/types";
 import { aiConfigured, chat } from "./llm";
 
@@ -77,7 +77,8 @@ Rules:
 - Do not mention off-market or confidential deals at all; the app adds that line itself. "total" may include them, so describe the listed deals rather than quoting total.
 - If mandateFits is a number, say how many results fit the investor's mandate. If it is null, don't mention the mandate.
 - If basis is set, the investor asked what suits their profile: say these deals are picked from their saved mandate (basis) and, in a few words, why the top ones suit it.
-- If total is 0, say nothing matches and suggest which filter to relax.
+- Every listing in DATA meets the search filters: prices are shown in each listing's own currency and were compared at the portal's exchange rates. Never say a listed deal is above or below a filter, and do not convert currencies yourself.
+- The app has already told the investor how many deals match, above your text. Never state a count of results and never say that nothing (or no deal) matches. Do not restate the filters or the currency; describe the listed deals.
 - You search and explain listings. Calls and meetings are offered by the app with a Send button; never say something has been booked or arranged.
 - Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
 - ${action === "compare" ? "The compare view is opening with the deals listed; briefly say how they differ on yield and price." : action === "answer" ? "Answer the question directly from the rows." : "Summarise what was found; name up to 3 standout deals with their yield and price."}`;
@@ -90,6 +91,57 @@ Rules:
       { job: "smart", maxTokens: 900, effort: "low" },
     ),
   );
+}
+
+/** The result count and filters, written by the app from the search itself (never by the AI). */
+export function countLine(facts: Facts) {
+  const lead = facts.basis ? `Based on your mandate (${facts.basis}): ` : "";
+  return facts.total === 0
+    ? `${lead}Nothing matches ${facts.filters}. Try widening the yield or price range, or another region.`
+    : `${lead}${facts.total} ${facts.total === 1 ? "opportunity matches" : "opportunities match"} ${facts.filters}.`;
+}
+
+const NUMBER = "(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const CCY_MARK: [string, RegExp][] = [
+  ["EUR", /€|\beur\b|\beuros?\b/i],
+  ["GBP", /£|\bgbp\b|\bpounds?\b/i],
+  ["AED", /\baed\b|\bdirhams?\b/i],
+  ["USD", /(?<![a-z])\$|\busd\b|\bdollars?\b/i],
+  ["SAR", /\bsar\b/i],
+  ["SGD", /\bsgd\b|s\$/i],
+  ["AUD", /\baud\b|a\$/i],
+  ["HKD", /\bhkd\b/i],
+  ["JPY", /\bjpy\b|¥/i],
+];
+
+/**
+ * Why an AI-written reply can't be used, or null if it is consistent with the
+ * search: it may not claim a different number of results, claim that nothing
+ * matched, or quote a filter amount in another currency.
+ */
+export function contradiction(text: string, facts: Facts, f: Filters): string | null {
+  const t = text.toLowerCase();
+  if (facts.total > 0 && /\b(no|zero|none of the|nothing)\b[^.]{0,40}\b(propert|listing|deal|opportunit|result|match|asset|option)/.test(t)) return "claims nothing matched";
+  if (/\bnothing (matches|matched|found)\b|\b0 (propert|listing|deal|opportunit|result)/.test(t) && facts.total > 0) return "claims nothing matched";
+  // Only the search's own numbers may be quoted as a count (a stricter rule loses
+  // little: a rejected text is replaced by the built-in summary).
+  const allowed = new Set([facts.total, facts.mandateFits ?? -1, f.limit ?? -1]);
+  const claim = new RegExp(`\\b${NUMBER}\\s+(?:[a-z-]+\\s+){0,3}?(propert(?:y|ies)|listings?|deals?|opportunit(?:y|ies)|results?|assets?|options?)\\b(?!\\s+(?:in|of) (?:your|the) (?:mandate|portal))`, "g");
+  for (const m of t.matchAll(claim)) {
+    const v = WORD_NUM[m[1]] ?? Number(m[1]);
+    if (!allowed.has(v)) return `claims ${v} results (search found ${facts.total})`;
+  }
+  for (const v of [f.minPrice, f.maxPrice, f.minIncome]) {
+    if (v == null) continue;
+    const at = new RegExp(`(\\S{0,4})\\s?${String(v).replace(".", "\\.")}\\s?(?:m\\b|mn\\b|million)\\s?(\\w*)`, "gi");
+    for (const m of text.matchAll(at)) {
+      const around = `${m[1]} ${m[2]}`;
+      const said = CCY_MARK.find(([, re]) => re.test(around))?.[0];
+      if (said && said !== f.ccy) return `quotes ${v}m in ${said}, search is in ${f.ccy}`;
+    }
+  }
+  return null;
 }
 
 /** The built-in reply when no AI is available: built only from the results. */
@@ -223,7 +275,10 @@ export function describeFilters(f: Filters) {
     : f.regions.length
       ? f.regions.map(regionLabel).join(" or ")
       : "all regions";
-  const bits = [`${what} in ${where}`];
+  // Most regions selected reads better as the ones left out ("all regions except Europe").
+  const left = REGIONS.filter((r) => !f.regions.includes(r.id));
+  const whereText = !f.countries.length && f.regions.length >= 5 && left.length ? `all regions except ${left.map((r) => r.label).join(" and ")}` : where;
+  const bits = [`${what} in ${whereText}`];
   if (f.q) bits.push(`matching "${f.q}"`);
   if (f.minYield != null) bits.push(`yield ≥ ${f.minYield}%`);
   if (f.maxYield != null) bits.push(`yield ≤ ${f.maxYield}%`);

@@ -38,6 +38,8 @@ export type Intent = {
   filters: Filters;
   /** The built-in parser recognised nothing and fell back to searching the words as typed. */
   keywordOnly?: boolean;
+  /** Changes the app made itself (a converted bound, a dropped conflicting one). */
+  adjustments?: string[];
 };
 
 const asList = (v: unknown) => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).map(String);

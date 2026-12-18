@@ -34,6 +34,10 @@ function provider(): Provider | null {
 
 export const aiConfigured = () => provider() !== null;
 
+/** Why the last AI request failed ("rate-limited", "timeout"...), for the diagnostic trace. No keys or bodies. */
+let failure: string | null = null;
+export const lastFailure = () => failure;
+
 // When a model's daily allowance runs out, skip it for a while instead of
 // asking again on every question. (Per server instance.)
 const resting = new Map<string, number>();
@@ -55,7 +59,10 @@ export async function chat(
   const models = [...new Set([p.models[opts.job], p.models.fast])];
   for (const model of models) {
     if ((resting.get(model) ?? 0) > Date.now()) continue;
-    const text = await request(p, model, messages, opts);
+    let text = await request(p, model, messages, opts);
+    // The model sometimes produces JSON the API rejects (HTTP 400
+    // json_validate_failed); one more try usually succeeds.
+    if (!text && opts.json && failure?.includes("invalid JSON")) text = await request(p, model, messages, opts);
     if (text) return text;
   }
   return null;
@@ -86,6 +93,7 @@ async function request(
       const body = (await res.text()).slice(0, 300);
       console.error(`[assistant] ${p.name} ${model} ${res.status}: ${body}`);
       if (res.status === 429 && /per day/i.test(body)) resting.set(model, Date.now() + REST_MS);
+      failure = `${model} HTTP ${res.status}${res.status === 429 ? (/per day/i.test(body) ? " (daily quota)" : " (rate limit)") : /json_validate_failed/.test(body) ? " (invalid JSON)" : ""}`;
       return null;
     }
     const data = (await res.json()) as {
@@ -96,9 +104,11 @@ async function request(
       console.info(`[assistant] ${model} (${opts.job}): ${data.usage?.total_tokens ?? "?"} tokens`);
     }
     const text = data.choices?.[0]?.message?.content?.trim();
+    failure = text ? null : `${model} returned no text`;
     return text || null;
   } catch (e) {
     console.error(`[assistant] ${p.name} request failed:`, e instanceof Error ? e.message : e);
+    failure = `${model} ${e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network error"}`;
     return null;
   }
 }

@@ -13,4 +13,5 @@ vi.mock("@/lib/signed-cookie", () => ({ readSigned: async () => null, writeSigne
 vi.mock("@/lib/assistant/llm", () => ({
   aiConfigured: () => llm.enabled,
   chat: (messages: { role: string; content: string }[], opts: { job: "fast" | "smart"; json?: boolean }) => llm.handle(messages, opts),
+  lastFailure: () => llm.failure,
 }));

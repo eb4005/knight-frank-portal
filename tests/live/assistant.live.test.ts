@@ -20,6 +20,13 @@ const LIVE: Case[] = [
   { id: "L10", group: "live", title: "P2: hotels instead keeps the region", turns: [{ say: EU }, { say: "show me hotels instead", expect: { params: { region: "europe", asset: "hotels" } } }] },
   { id: "L11", group: "live", title: "P2: worth a visit is a question", turns: [{ say: EU }, { say: "are any of these worth a visit?", expect: { proposal: null, route: "stay" } }] },
   { id: "L12", group: "live", title: "P2: two requests at once", turns: [{ say: "hotels in Dubai and offices in London", expect: { reply: [/Dubai/, /London/] } }] },
+  { id: "L14", group: "live", title: "the five reported messages (filters and counts, not wording)", start: "region=europe&asset=industrial&minPrice=50&maxPrice=200&minYield=6", turns: [
+    { say: "take me to a better property that would suite me, it need not be just in europe", expect: { consistent: true, params: { region: null, asset: "industrial" } } },
+    { say: "take me to a better property that yields better, but not in europe", expect: { consistent: true, params: { region: "asia,australia,uk,usa,africa,middle-east,rest-of-world" } } },
+    { say: "show me better properties with yield less than 6", expect: { consistent: true, params: { maxYield: "6", minYield: null } } },
+    { say: "show me properties less than 100 millioon dollors", expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" } } },
+    { say: "show me properties less than 100m", expect: { consistent: true, params: { ccy: "USD", maxPrice: "100" }, notReply: [/€100m/] } },
+  ] },
   { id: "L13", group: "live", title: "P2: something cheaper", turns: [{ say: EU }, { say: "something cheaper", expect: { params: { sort: "price-asc" } } }] },
 ];
 

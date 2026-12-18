@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { runAssistant } from "@/lib/assistant/run";
+import { clearAssistantCache, runAssistant } from "@/lib/assistant/run";
 import type { AssistantRequest, AssistantResponse, ChatTurn } from "@/lib/assistant/types";
 import { filterDefaultsFor, toListings } from "@/lib/listings";
 import { getProperties } from "@/lib/properties";
@@ -35,6 +35,10 @@ export type Expect = {
   noLeak?: boolean;
   /** Text the AI's reply call was shown (mocked AI only). */
   aiSaw?: RegExp[];
+  /** Number of results the search found (the authoritative count). */
+  count?: number;
+  /** The reply states the same count as the search, and never "nothing" when something matched. */
+  consistent?: boolean;
 };
 
 export type Turn = { say: string; viewing?: string; expect?: Expect };
@@ -49,6 +53,10 @@ export type Case = {
   ai?: Script;
   /** Not expected to pass until this phase (P2: tool-based interpretation; P3: actions). */
   phase?: "P2" | "P3";
+  /** The portal search open before the first message (as the chat window sends it). */
+  start?: string;
+  /** Keep the answer cache from earlier conversations (cache tests only). */
+  keepCache?: boolean;
   turns: Turn[];
 };
 
@@ -59,6 +67,7 @@ export type Outcome = { say: string; res: AssistantResponse };
 
 export async function converse(c: Case): Promise<Outcome[]> {
   llm.reset();
+  if (!c.keepCache) clearAssistantCache();
   if (c.ai) llm.use(c.ai);
   const base = findUserById(IDS[c.who ?? "sarah"]);
   if (!base) throw new Error("unknown demo user");
@@ -72,7 +81,7 @@ export async function converse(c: Case): Promise<Outcome[]> {
   let last: AssistantResponse | undefined;
   for (const [i, t] of c.turns.entries()) {
     llm.turn = i;
-    const lastQuery = last?.query ?? (last?.href?.startsWith("/portal") ? (last.href.split("?")[1] ?? "") : "");
+    const lastQuery = last?.query ?? (last?.href?.startsWith("/portal") ? (last.href.split("?")[1] ?? "") : (c.start ?? ""));
     const req: AssistantRequest & { state?: unknown } = {
       message: t.say,
       current: lastQuery,
@@ -123,6 +132,14 @@ export function check(o: Outcome, e: Expect, label: string) {
   if (e.send) expect(r.autoSend, why).toBe(true);
   if (e.sendsMeeting) expect(typeof r.send === "object" && r.send?.kind === "meeting", why).toBe(true);
   if (e.noLeak) expect(r.reply, why).not.toMatch(CONFIDENTIAL);
+  if (e.count != null) expect(r.count, why).toBe(e.count);
+  if (e.consistent) {
+    const said = r.reply.match(/(\d+) (?:opportunity matches|opportunities match)/);
+    if (r.count) {
+      expect(said?.[1], `${why} (reply count)`).toBe(String(r.count));
+      expect(r.reply, `${why} (no "nothing" with results)`).not.toMatch(/\bnothing matches\b|\bno (properties|listings|deals|opportunities)\b|\bzero\b/i);
+    } else expect(r.reply, why).toMatch(/Nothing matches/);
+  }
   if (e.aiSaw) {
     const seen = llm.prompts.filter((p) => p.job === "smart").map((p) => p.messages.map((m) => m.content).join("\n")).join("\n");
     for (const re of e.aiSaw) expect(seen, `${why} (AI was shown)`).toMatch(re);
