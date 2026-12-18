@@ -98,7 +98,7 @@ export const CASES: Case[] = [
   { id: "60", group: "contact", title: "no cancels it", turns: [{ say: "can I speak to my advisor?" }, { say: "no thanks", expect: { proposal: null, notReply: [COULDNT] } }] },
   { id: "61", group: "contact", title: "is my call booked", turns: [{ say: "is my call booked?", expect: { reply: [/nothing has been booked/i] } }] },
   { id: "62", group: "contact", title: "who is my advisor", turns: [{ say: "who is my advisor?", expect: { reply: [/Olivia Bennett/] } }] },
-  { id: "63", group: "contact", title: "a confirmed request becomes a meeting", phase: "P3", turns: [{ say: "can I speak to my advisor?" }, { say: "tomorrow at 3pm" }, { say: "yes", expect: { sendsMeeting: true } }] },
+  { id: "63", group: "contact", title: "a confirmed request becomes a meeting", turns: [{ say: "can I speak to my advisor?" }, { say: "tomorrow at 3pm" }, { say: "yes", expect: { sendsMeeting: true } }] },
 
   // ── Words that belong to another route ──
   { id: "64", group: "route clash", title: "advisor mentioned, not a call request (AI, mocked)", ai: { understand: [{ tool: "other" }], reply: null }, turns: [{ say: "what did my advisor say about yields?", expect: { proposal: null } }] },
@@ -108,7 +108,7 @@ export const CASES: Case[] = [
 
   // ── Several requests, unclear requests ──
   { id: "68", group: "multi", title: "two searches in one message (AI, mocked)", ai: { understand: [{ tool: "clarify", options: ["hotels in Dubai", "offices in London"] }], reply: null }, turns: [{ say: "hotels in Dubai and offices in London", expect: { reply: [/Dubai/, /London/] } }] },
-  { id: "69", group: "multi", title: "compare and save in one message", phase: "P3", turns: [{ say: EU_IND }, { say: "compare the top 2 and save the best", expect: { route: "compare", reply: [/saved|favourites/i] } }] },
+  { id: "69", group: "multi", title: "compare and save in one message", turns: [{ say: EU_IND }, { say: "compare the top 2 and save the best", expect: { route: "compare", reply: [/saved|favourites/i] } }] },
   { id: "70", group: "unclear", title: "the good ones (AI, mocked)", ai: { understand: [{ tool: "search", filters: { sort: "match" } }], reply: "The best matches." }, turns: [{ say: "show me the good ones", expect: { notReply: [COULDNT] } }] },
   { id: "71", group: "unclear", title: "something cheaper (AI, mocked)", ai: { understand: [{ tool: "search", filters: { regions: ["europe"], assets: ["industrial"] } }, { tool: "search", filters: { regions: ["europe"], assets: ["industrial"], sort: "price-asc" } }], reply: "Cheaper first." }, turns: [{ say: EU_IND }, { say: "something cheaper", expect: { params: { sort: "price-asc" } } }] },
 
@@ -191,7 +191,7 @@ export const REPORTED_CASES: Case[] = [
   // The single authoritative result
   { id: "A1", group: "result", title: "zero results: the app says so, the AI is not asked", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["africa"], assets: ["hotels"], maxPrice: 1, currency: "USD" } }], reply: "Here are some great hotels." }, turns: [{ say: "hotels in africa under $1m", expect: { count: 0, consistent: true, notReply: [/great hotels/] } }] },
   { id: "A2", group: "result", title: "exactly one result: an AI reply saying none is rejected", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"], countries: ["Germany"], maxPrice: 150, currency: "EUR" } }], reply: "There are no properties that match." }, turns: [{ say: "any logistics in germany under €150m?", expect: { count: 1, consistent: true, reply: [/1 opportunity matches/, /Rhine Gateway/] } }] },
-  { id: "A3", group: "result", title: "several results: the AI's commentary is kept under the app's count", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"] } }], reply: "Coslada stands out on yield." }, turns: [{ say: EU_IND, expect: { consistent: true, reply: [/Coslada stands out/] } }] },
+  { id: "A3", group: "result", title: "several results: the AI's commentary is kept under the app's count", ai: { understand: [{ tool: "search", mode: "new", detail: "analysis", set: { regions: ["europe"], assets: ["industrial"] } }], reply: "Coslada stands out on yield." }, turns: [{ say: EU_IND, expect: { consistent: true, reply: [/Coslada stands out/] } }] },
   { id: "A4", group: "result", title: "an AI reply with a wrong count is rejected", ai: { understand: [{ tool: "search", mode: "new", set: { regions: ["europe"], assets: ["industrial"] } }], reply: "Two properties match your search." }, turns: [{ say: EU_IND, expect: { consistent: true, notReply: [/Two properties match/] } }] },
   // Bad AI output
   { id: "B1", group: "invalid", title: "unreadable AI output falls back with a notice", ai: { understand: ["{not json"], reply: null }, turns: [{ say: "logistics in Europe above 6%", expect: { params: { region: "europe", minYield: "6" }, reply: [/AI service didn't respond/] } }] },

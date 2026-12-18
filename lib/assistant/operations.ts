@@ -1,6 +1,7 @@
 import { millionsToUsd, parseFilters, type FilterDefaults, type Filters } from "@/lib/filters";
 import { REGIONS, type RegionId } from "@/lib/taxonomy";
 import type { Currency } from "@/lib/types";
+import { coherentPlaces, NO_PLACES, withoutCountries, type Places } from "./places";
 
 // How a message changes the current search, as explicit operations instead of
 // "the AI returns the whole filter set again". The AI (or the built-in reader)
@@ -10,6 +11,7 @@ import type { Currency } from "@/lib/types";
 //   set           = SET / REPLACE individual filters
 //   remove        = REMOVE filters ("no price limit")
 //   excludeRegions= EXCLUDE regions ("not in Europe")
+//   excludeCountries = EXCLUDE countries ("not in Germany")
 //   anywhere      = drop the geography ("not just Europe", "globally")
 // The investor's saved mandate is never changed here: a mandate search only
 // starts from it.
@@ -39,10 +41,11 @@ export type FilterOps = {
   set: Partial<Filters>;
   remove: FilterKey[];
   excludeRegions: RegionId[];
+  excludeCountries: string[];
   anywhere: boolean;
 };
 
-export const NO_OPS: FilterOps = { mode: "refine", set: {}, remove: [], excludeRegions: [], anywhere: false };
+export const NO_OPS: FilterOps = { mode: "refine", set: {}, remove: [], excludeRegions: [], excludeCountries: [], anywhere: false };
 
 const ALL_REGIONS = REGIONS.map((r) => r.id) as RegionId[];
 const round = (v: number) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
@@ -50,7 +53,7 @@ const round = (v: number) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10
 /** Changes the app made on its own while applying the operations, said in the reply. */
 export type Adjustment = string;
 
-export function applyOps(base: Filters, ops: FilterOps, d: FilterDefaults): { filters: Filters; adjustments: Adjustment[] } {
+export function applyOps(base: Filters, ops: FilterOps, d: FilterDefaults, places: Places = NO_PLACES): { filters: Filters; adjustments: Adjustment[] } {
   const blank = parseFilters(new URLSearchParams(""), d);
   // A new search keeps the currency the investor was working in.
   const f: Filters = ops.mode === "new" ? { ...blank, ccy: base.ccy } : { ...base, regions: [...base.regions], countries: [...base.countries], assets: [...base.assets] };
@@ -78,16 +81,24 @@ export function applyOps(base: Filters, ops: FilterOps, d: FilterDefaults): { fi
     if (s[k] !== undefined) (f as Record<string, unknown>)[k] = s[k];
   }
 
-  if (ops.excludeRegions.length) {
-    const start = f.regions.length ? f.regions : ALL_REGIONS;
-    f.regions = start.filter((r) => !ops.excludeRegions.includes(r));
-    f.countries = [];
-  }
+  if (ops.excludeRegions.length) f.regions = leaveOut(f, ops.excludeRegions);
   // Every region selected is the same as no restriction.
   if (f.regions.length === ALL_REGIONS.length) f.regions = [];
+  if (ops.excludeCountries.length) f.countries = withoutCountries(f, ops.excludeCountries, places);
+  coherentPlaces(f, s, places);
 
   const adjustments = reconcile(from, f, s, ops.remove);
   return { filters: f, adjustments };
+}
+
+/**
+ * The regions left once some are excluded. "Not in Europe" while looking only
+ * at Europe means everywhere else, never "no restriction". Clears the countries.
+ */
+export function leaveOut(f: Filters, excluded: RegionId[]): RegionId[] {
+  f.countries = [];
+  const rest = f.regions.filter((r) => !excluded.includes(r));
+  return rest.length ? rest : ALL_REGIONS.filter((r) => !excluded.includes(r));
 }
 
 /**

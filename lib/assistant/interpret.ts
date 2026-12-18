@@ -1,28 +1,31 @@
 import "server-only";
-import { parseFilters, SORTS, type FilterDefaults, type Filters, type Listing } from "@/lib/filters";
+import { listingId, parseFilters, toQuery, type FilterDefaults, type Filters, type Listing } from "@/lib/filters";
 import { mandateQuery } from "@/lib/recommend";
-import { ASSET_CLASSES, REGIONS, type RegionId } from "@/lib/taxonomy";
+import { REGIONS, type RegionId } from "@/lib/taxonomy";
 import type { Mandate, User } from "@/lib/types";
-import { geography, isCountCorrection, normalise, parseMessage, regionsIn, requestedCount } from "./fallback";
-import { toFilters, type AiFilters } from "./intent";
+import { readings } from "./cache";
+import { currenciesIn, geography, isCountCorrection, NO_BOUND, normalise, parseMessage, regionsIn, requestedCount } from "./fallback";
+import { toCountries, toFilters, type AiFilters } from "./intent";
+import { aiConfigured, chat, type Health, type LlmMessage } from "./llm";
+import { relativeChange } from "./numbers";
 import { applyOps, FILTER_KEYS, type FilterKey, type FilterOps } from "./operations";
-import { aiConfigured, chat, lastFailure, type LlmMessage } from "./llm";
+import type { Places } from "./places";
+import { UNDERSTAND } from "./prompt";
 import { findReference, resolveReference, type Reference } from "./references";
-import { hasDetails, isNo, isYes, readDetails } from "./slots";
+import { hasDetails, isNo, isOnlyDetails, isYes, readDetails } from "./slots";
 import { activeList, type ConversationState } from "./state";
 import type { ToolCall } from "./tools";
 import type { AssistantRequest, AssistantResponse } from "./types";
 
 // Step 1 of a turn: what does the message ask for? The answer is one typed
-// tool call (tools.ts). Order matters and is fixed:
-//   1. replies to something pending ("yes", "no", "at 3 PM Dubai time")
-//   2. greetings and thanks
-//   3. calls and meetings, the investor's favourites, the open property page
-//   4. references to deals already in play ("the first two", "it", "those")
-//   5. a fresh search on the mandate, or a corrected number ("I said 2")
-//   6. the built-in reader
-// When the AI is available (P2) it picks the tool for everything after step 2,
-// given the conversation state; steps 3–6 are the fallback during an outage.
+// tool call (tools.ts), plus anything else the message asked for. The order is
+// fixed:
+//   1. an answer to a question the assistant asked ("the first one")
+//   2. "yes" / "no" / a time for a pending request
+//   3. greetings, thanks, "go back to my previous search"
+//   4. the AI, given the conversation state
+//   5. during an AI outage: the built-in rules
+// Steps 1–3 never need the AI and never guess: they match whole messages only.
 
 export type TurnContext = {
   req: AssistantRequest;
@@ -32,19 +35,25 @@ export type TurnContext = {
   state: ConversationState;
   /** The active search as filters. */
   prev: Filters;
-  cities: string[];
-  countries: string[];
+  places: Places;
+  /** Whether the AI failed during this turn (then it isn't asked again). */
+  health: Health;
+  /** The original message, when this one is the option picked from a question. */
+  answering?: string;
 };
 
 export type Interpretation = {
   call: ToolCall;
   source: AssistantResponse["source"];
-  /** The AI is set up but failed this turn (rate limit, timeout, unreadable answer): the rules answered. */
-  aiFailed?: string;
+  /** Other requests in the same message, in the investor's words. */
+  rest: string[];
+  /** The context to carry out the call with (the chosen option replaces "the first one"). */
+  ctx: TurnContext;
 };
 
 const GREETING = /^(hi|hello|hey|good (morning|afternoon|evening)|hiya)\b[\s!.,]*$/;
-const THANKS = /^(thanks?|thank you|cheers|great|perfect|ok(ay)?|nothing)\b[\w\s!.,]{0,20}$/;
+/** Courtesy and nothing else: "ok show me hotels" is a request. */
+const THANKS = /^(?:(?:thanks?|thank you|cheers|great|perfect|lovely|nice|good|cool|brilliant|excellent|super|wonderful|ok|okay|alright|fine|nothing|got it|that's|that is|that|it|all|everything|for now|for|now|so much|very much|a lot|very|helpful|you|please)[\s!.,]*)+$/;
 const CONTACT_WORDS =
   /\b(advis[oe]rs?|call me|a call|the call|my call|phone|ring me|meeting|appointment|viewing|visit|schedul\w*|book(ed|ing)? (a|the|my|in)|speak (to|with)|talk (to|with)|get in touch|contact)\b/;
 const SAVED_WORDS = /\b(favou?rite[ds]?|favs?|saved|shortlist(ed)?|bookmarked|my (list|picks))\b/;
@@ -53,59 +62,147 @@ const PROFILE_WORDS =
   /\b(my (investment )?(profile|mandate|criteria|preferences|requirements|strategy)|based on (me|my)|for me|suit(e|s|es)? me|suitable for me|(would|do|can|could) you (suggest|recommend)|recommend(ation)?s?|what should i (buy|invest in|look at))\b/;
 /** The verbs that pick a tool for deals already pointed at. */
 const COMPARE_VERB = /\bcompare\b/;
-const SAVE_VERB = /\b(save|add (it|them|this|that|these|those)? ?to (my )?(favou?rites|shortlist)|favou?rite (it|this|that)|bookmark)\b/;
+const UNSAVE_VERB = /\bunsave\b|\b(remove|delete|take|drop)\b.*\b(favou?rites?|shortlist|saved)\b/;
+const SAVE_VERB = /\b(save|bookmark)\b|\b(add|put)\b.*\b(favou?rites?|shortlist)\b|\bfavou?rite (it|this|that)\b/;
+const CALL_REQUEST = /\b(arrange|book|schedule|set up|organi[sz]e|request)\b.{0,25}\b(call|meeting|viewing|appointment|visit)\b|\b(speak|talk) (to|with)\b/;
+const SIGN_NDA = /\bsign\b.*\bndas?\b|\bunlock (it|this|that|the)\b/;
+/** "Go back", "back to my previous search", "undo that": and nothing else. */
+const RECALL = /^(?:please |can you |could you |ok |now )*(?:(?:go |take me |switch |get )?back(?: to)?(?: (?:my|the))?(?: (?:previous|last|earlier|prior))?(?: (?:search|results?|one|filters?))?|(?:show )?(?:me )?(?:my|the) (?:previous|last|earlier) (?:search|results?)|undo(?: that| it)?)(?: please| again)*[\s.!?]*$/;
 
-export async function interpret(ctx: TurnContext): Promise<Interpretation> {
-  const { req, state, d, user } = ctx;
+export async function interpret(start: TurnContext): Promise<Interpretation> {
+  let ctx = start;
+  const question = start.state.question;
+  const waiting = start.state.pending?.asked || start.state.favourites?.asked;
+  let queued: string[] = [];
+
+  // 1. An answer to the assistant's own question: carry on with that option as the message.
+  if (question) {
+    const picked = chooseOption(start.req.message, question.options, !waiting);
+    if (picked.length) {
+      ctx = { ...start, req: { ...start.req, message: picked[0] }, state: { ...start.state, question: undefined }, answering: question.about || undefined };
+      queued = picked.slice(1);
+    }
+  }
+  const { req, state, d, health } = ctx;
+  const msg = req.message;
+  const t = msg.toLowerCase().replace(/[’]/g, "'").trim();
+  const done = (call: ToolCall, source: AssistantResponse["source"] = "app", also: string[] = []): Interpretation => ({ call, source, ctx, rest: [...also, ...queued] });
+
+  // 2. Replies to something pending
+  if (!ctx.answering) {
+    const unclear = question && question.options.length > 1 && !waiting;
+    if (isYes(msg)) {
+      if (!unclear) return done({ tool: "confirm" });
+      if (!aiConfigured()) return done({ tool: "clarify", options: question.options });
+    }
+    if (isNo(msg)) return done({ tool: "cancel" });
+    if (state.pending && isOnlyDetails(msg)) return done({ tool: "contact", details: readDetails(msg), update: true });
+  }
+
+  // 3. Small talk, and stepping back
+  if (GREETING.test(t)) return done({ tool: "greet" });
+  if (THANKS.test(t)) return done({ tool: "thanks" });
+  if (RECALL.test(t)) {
+    const earlier = state.searches[0];
+    return done(earlier ? { tool: "search", filters: parseFilters(new URLSearchParams(earlier), d) } : { tool: "unresolved", problem: "no-earlier", listSize: 0, asked: msg.slice(0, 60) });
+  }
+
+  // The deals the message could point at by name: those in play, then the open page.
+  const inPlay = new Set([...state.shownIds, ...state.comparedIds, ...(state.focusId ? [state.focusId] : []), ...(req.saved ?? []), ...(req.viewing ? [req.viewing] : [])]);
+  const found = findReference(msg, ctx.listings.filter((l) => inPlay.has(listingId(l))));
+  // "it need not be just in Europe" describes the property wanted, not a deal on
+  // screen; after a question, "the first" may mean an option, so the AI decides.
+  const aside = (found?.kind === "focus" && /\bit (need|needn'?t|doesn'?t have to|does not have to|can|could|may|should|must)\b/.test(t)) || (!!question && !ctx.answering && found?.kind === "positions");
+  const ref = aside ? null : found;
+
+  // 4. The AI picks the tool. The rules below only run if it is unavailable.
+  const asked = requestedCount(msg);
+  if (aiConfigured()) {
+    const read = await understand(ctx, ref);
+    if (read) {
+      const call = withOwnWords(read.call, msg, asked, "ai");
+      // A complete new search reads the same when it is asked again while its own results are open.
+      if (read.remember && call.tool === "search") readings.set(readingKey(ctx, toQuery(call.filters, d)), read.remember);
+      return done(call, "ai", otherRequests(msg, call, read.also));
+    }
+    console.warn("assistant: AI unavailable, answered by the built-in rules");
+    health.failed ??= "unreadable answer";
+  }
+  const { call, source } = byRules(ctx, ref, asked);
+  return done(call, source, otherRequests(msg, call, []));
+}
+
+/** Which of the assistant's options the message picks: "the first one", "Dubai", "both", "yes" when there is only one. */
+function chooseOption(message: string, options: string[], yesCounts: boolean): string[] {
+  const words = (s: string): string[] => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const t = words(message).join(" ");
+  if (options.length === 1) return (yesCounts && isYes(message)) || /^(next|do that( next| too)?|that( one)?( next| too)?|the (next|other)( one)?)( please)?$/.test(t) ? options : [];
+  if (/^(both|all)( of (them|those))?( please)?$/.test(t)) return options;
+  const nth = t.match(/^(?:(?:lets |let s )?(?:do|start with|go with|show me|option|number) )?(?:the )?(first|1st|1|one|former|second|2nd|2|two|third|3rd|3|three|last|latter)(?: one| option)?(?: first)?(?: please)?$/)?.[1];
+  if (nth) {
+    const i = /^(first|1st|1|one|former)$/.test(nth) ? 0 : /^(second|2nd|2|two)$/.test(nth) ? 1 : /^(last|latter)$/.test(nth) ? options.length - 1 : 2;
+    return options[i] ? [options[i]] : [];
+  }
+  // The option itself, or words that only one option has ("the offices").
+  const said = words(message).filter((w) => !/^(the|a|an|in|please|one|ones|lets|do|show|me|first|with|go)$/.test(w));
+  const hits = said.length ? options.filter((o) => said.every((w) => words(o).includes(w))) : [];
+  return hits.length === 1 ? hits : [];
+}
+
+/**
+ * Requests left over after the first one. The AI lists them; this also catches a
+ * call or a save joined on with "and", which must never be dropped. Nothing
+ * here is carried out without the investor's go-ahead.
+ */
+function otherRequests(message: string, call: ToolCall, also: string[]): string[] {
+  const kind = (s: string) => (CALL_REQUEST.test(s) ? "contact" : UNSAVE_VERB.test(s) || SAVE_VERB.test(s) ? "save" : COMPARE_VERB.test(s) ? "compare" : "");
+  const main = call.tool === "unsave" ? "save" : call.tool;
+  const rest = also.filter((s) => kind(s.toLowerCase()) !== main || main === "compare");
+  if (call.tool === "clarify") return [];
+  const pieces = message.split(/\b(?:and then|and also|and|then|also|plus)\b|[.;]\s/i).map((s) => s.trim());
+  for (const piece of pieces.length > 1 ? pieces : []) {
+    const k = kind(piece.toLowerCase());
+    if (k && k !== main && !/\b(don't|do not|not)\b/i.test(piece) && !rest.some((r) => kind(r.toLowerCase()) === k)) rest.push(piece);
+  }
+  return rest.slice(0, 3);
+}
+
+// ─── The built-in rules (during an AI outage, or with no key) ───────────────
+
+function byRules(ctx: TurnContext, ref: Reference | null, asked: number | undefined): { call: ToolCall; source: AssistantResponse["source"] } {
+  const { req, state, d, user, places } = ctx;
   const msg = req.message;
   const t = msg.toLowerCase().trim();
-  let aiFailed: string | undefined;
-  const app = (call: ToolCall): Interpretation => ({ call, source: "app", aiFailed });
+  const app = (call: ToolCall) => ({ call, source: "app" as const });
   const blank = parseFilters(new URLSearchParams(""), d);
   // What the message says on its own, without the conversation.
-  const parsedOwn = parseMessage(msg, blank, d, ctx.cities);
+  const parsedOwn = parseMessage(msg, blank, d, places);
   const own = parsedOwn.filters;
   // A recognised place or deal type (not the whole sentence kept as search words).
   // Geography counts too: "anywhere", "outside Europe" change the search, not point at deals.
   const geo = geography(t);
   const namesScope =
     own.regions.length > 0 || own.assets.length > 0 || own.countries.length > 0 || (!!own.q && !parsedOwn.keywordOnly) || !!own.access || geo.anywhere || geo.excluded.length > 0;
+  const favourites = UNSAVE_VERB.test(t) ? "unsave" : SAVE_VERB.test(t) && !COMPARE_VERB.test(t) ? "save" : null;
 
-  // 1. Replies to something pending
-  if (isYes(msg)) return app({ tool: "confirm" });
-  if (isNo(msg)) return app({ tool: "cancel" });
-  if (state.pending?.kind === "contact" && own.assets.length === 0) {
-    const details = readDetails(msg);
-    if (hasDetails(details)) return app({ tool: "contact", details, update: true });
-  }
-
-  // 2. Small talk
-  if (GREETING.test(t)) return app({ tool: "greet" });
-  // A longer "thanks, now show hotels" goes to the AI when it is available.
-  if (THANKS.test(t) && (!aiConfigured() || t.split(/\s+/).length <= 3)) return app({ tool: "thanks" });
-
-  // The deals the message could point at by name: those in play, then the open page.
-  const inPlay = new Set([...state.shownIds, ...state.comparedIds, ...(state.focusId ? [state.focusId] : []), ...(req.saved ?? []), ...(req.viewing ? [req.viewing] : [])]);
-  const candidates = ctx.listings.filter((l) => inPlay.has(l.locked ? l.teaser.id : l.property.id));
-  // "it need not be just in Europe" describes the property wanted, not a deal on screen.
-  const found = findReference(msg, candidates);
-  const ref = found?.kind === "focus" && /\bit (need|needn'?t|doesn'?t have to|does not have to|can|could|may|should|must)\b/.test(t) ? null : found;
-
-  // P2: the AI picks the tool. The rules below only run if it is unavailable.
-  const asked = requestedCount(msg);
-  if (aiConfigured()) {
-    const call = await understand(ctx, ref);
-    if (call) return { call: withOwnWords(call, msg, asked, "ai"), source: "ai" };
-    console.warn("assistant: AI unavailable, answered by the built-in rules");
-    aiFailed = lastFailure() ?? "unreadable answer";
-  }
-
-  // 3. Calls and meetings
-  if (CONTACT_WORDS.test(t)) {
+  if (SIGN_NDA.test(t)) return app({ tool: "nda", id: pointedAt(ref, ctx)[0] });
+  // Calls and meetings
+  if (CONTACT_WORDS.test(t) && !favourites && !(COMPARE_VERB.test(t) && ref)) {
     const about = contactDeal(ref, state, req, ctx.listings, msg);
-    const question = /\b(scheduled|booked|confirmed|arranged|sent)\b/.test(t) && /\?|\b(is|has|have|did|was)\b/.test(t) ? "status" : /\bwho\b/.test(t) && /\badvis[oe]r\b/.test(t) ? "who" : undefined;
+    const question = /\bcancel\b/.test(t)
+      ? "cancel"
+      : /\b(scheduled|booked|confirmed|arranged|sent|status)\b/.test(t) && /\?|\b(is|has|have|did|was|what)\b/.test(t)
+        ? "status"
+        : /\bwho\b/.test(t) && /\badvis[oe]r\b/.test(t)
+          ? "who"
+          : undefined;
     const topic = /\b(viewing|visit|tour)\b/.test(t) && about ? "viewing" : "call";
     return app({ tool: "contact", details: { ...readDetails(msg), topic, propertyId: about }, question });
+  }
+  if (favourites) {
+    const r = ref ? resolveReference(ref, state) : null;
+    if (r?.problem) return app({ tool: "unresolved", problem: r.problem, listSize: r.listSize, asked: msg.trim().slice(0, 60) });
+    return app({ tool: favourites, ids: pointedAt(ref, ctx) });
   }
   // The investor's favourites, and the property page they have open
   if (SAVED_WORDS.test(t)) {
@@ -114,26 +211,27 @@ export async function interpret(ctx: TurnContext): Promise<Interpretation> {
   }
   if (req.viewing && THIS_WORDS.test(t) && !namesScope) return app({ tool: "explain", ids: [req.viewing], about: "this" });
 
-  // 4. Deals already in play. A message that names a new region, asset class,
+  // "Back to the European ones": the latest earlier search there.
+  if (/\b(go |take me )?back to\b/.test(t)) {
+    const was = state.searches.map((s) => parseFilters(new URLSearchParams(s), d)).find((f) => !own.regions.length || own.regions.some((r) => f.regions.includes(r)));
+    if (was) return app({ tool: "search", filters: was });
+  }
+
+  // Deals already in play. A message that names a new region, asset class,
   // country or place is a search instead ("is it possible to see hotels in Dubai?").
   if (ref && !(namesScope && ref.kind !== "named")) {
     const r = resolveReference(ref, state);
-    const asked = msg.trim().slice(0, 60);
     const wantsCompare = COMPARE_VERB.test(t);
-    if (r.problem && !(wantsCompare && r.ids.length >= 2)) {
-      return app({ tool: "unresolved", problem: r.problem, listSize: r.listSize, asked });
-    }
-    if (wantsCompare) return app({ tool: "compare", ids: r.ids });
-    if (SAVE_VERB.test(t)) return app({ tool: "save", ids: r.ids });
-    return app({ tool: "explain", ids: r.ids, about: "results" });
+    if (r.problem && !(wantsCompare && r.ids.length >= 2)) return app({ tool: "unresolved", problem: r.problem, listSize: r.listSize, asked: msg.trim().slice(0, 60) });
+    return app(wantsCompare ? { tool: "compare", ids: r.ids } : { tool: "explain", ids: r.ids, about: "results" });
   }
 
-  // 5. Suggestions from the mandate; a corrected number
+  // Suggestions from the mandate; a corrected number
   const mandate = user.role === "investor" ? user.mandate : undefined;
   if (mandate && PROFILE_WORDS.test(t) && !(namesScope || own.minYield != null || own.minPrice != null || own.maxPrice != null || own.tenure)) {
     // The mandate is the starting point; "not just Europe" or "outside Europe" changes this search only.
-    const p = parseMessage(msg, mandateFilters(mandate, d), d, ctx.cities);
-    return { call: { tool: "search", filters: p.keywordOnly ? mandateFilters(mandate, d) : p.filters, byMandate: true, adjustments: p.adjustments }, source: "fallback", aiFailed };
+    const p = parseMessage(msg, mandateFilters(mandate, d), d, places);
+    return { call: { tool: "search", filters: p.keywordOnly ? mandateFilters(mandate, d) : p.filters, byMandate: true, adjustments: p.adjustments }, source: "fallback" };
   }
   const lastAction = state.lastAction ?? req.lastAction;
   if (asked && req.history.length && isCountCorrection(msg)) {
@@ -141,8 +239,8 @@ export async function interpret(ctx: TurnContext): Promise<Interpretation> {
     return app(lastAction === "compare" ? { tool: "compare", filters } : { tool: "search", filters });
   }
 
-  // 6. The built-in reader
-  const parsed = parseMessage(msg, ctx.prev, d, ctx.cities);
+  // The keyword reader
+  const parsed = parseMessage(msg, ctx.prev, d, places);
   const list = activeList(state);
   const call: ToolCall =
     parsed.action === "compare"
@@ -150,19 +248,25 @@ export async function interpret(ctx: TurnContext): Promise<Interpretation> {
       : parsed.action === "answer" && list.length
         ? { tool: "explain", ids: list, about: "results" }
         : { tool: "search", filters: parsed.filters, keywordOnly: parsed.keywordOnly, adjustments: parsed.adjustments };
-  return { call: withOwnWords(call, msg, asked, "fallback"), source: "fallback", aiFailed };
+  return { call: withOwnWords(call, msg, asked, "fallback"), source: "fallback" };
+}
+
+/** The deals "it", "the first one" or a name point at; else the deal in focus or the open page. */
+function pointedAt(ref: Reference | null, { state, req }: TurnContext): string[] {
+  if (ref) return resolveReference(ref, state).ids;
+  return state.focusId ? [state.focusId] : req.viewing ? [req.viewing] : [];
 }
 
 /** The person's own words win on two things the AI has got wrong: how many
  * deals ("compare 2") and a loosely typed region ("middleeast"). */
-function withOwnWords(call: ToolCall, msg: string, asked: number | null | undefined, source: "ai" | "fallback"): ToolCall {
+function withOwnWords(call: ToolCall, msg: string, asked: number | undefined, source: "ai" | "fallback"): ToolCall {
   if ((call.tool === "search" && !call.byMandate) || (call.tool === "compare" && call.filters)) {
     const f = call.filters!;
     if (asked) f.limit = asked;
-    // Not a region the message leaves out or widens beyond ("not just Europe").
+    // Not a region the message leaves out or widens beyond ("not just Europe"), nor one a country or city already covers.
     const geo = geography(normalise(msg));
     const named = geo.anywhere ? [] : regionsIn(msg).filter((r) => !geo.excluded.includes(r));
-    if (source === "ai" && named.length && !f.regions.length) f.regions = named;
+    if (source === "ai" && named.length && !f.regions.length && !f.countries.length) f.regions = named;
   }
   return call;
 }
@@ -177,7 +281,7 @@ function contactDeal(ref: Reference | null, s: ConversationState, req: Assistant
     const r = resolveReference(ref, s);
     if (r.ids.length === 1) return r.ids[0];
   }
-  if (req.viewing && listings.some((l) => (l.locked ? l.teaser.id : l.property.id) === req.viewing)) return req.viewing;
+  if (req.viewing && listings.some((l) => listingId(l) === req.viewing)) return req.viewing;
   const t = msg.toLowerCase();
   for (const l of listings) {
     if (l.locked) continue; // never match a confidential name
@@ -190,83 +294,25 @@ function contactDeal(ref: Reference | null, s: ConversationState, req: Assistant
 
 // ─── The AI: message + state → tool call ────────────────────────────────────
 
-async function understand(ctx: TurnContext, ref: Reference | null): Promise<ToolCall | null> {
-  const { req, d, state, user } = ctx;
+type Raw = RawOps & { tool?: unknown; action?: unknown; filters?: AiFilters; targets?: unknown; about?: unknown; detail?: unknown; topic?: unknown; question?: unknown; options?: unknown; also?: unknown; back?: unknown };
+
+const readingKey = (ctx: TurnContext, query: string) => JSON.stringify([ctx.user.id, ctx.d, ctx.req.message.toLowerCase().trim(), query]);
+
+async function understand(ctx: TurnContext, ref: Reference | null): Promise<{ call: ToolCall; also: string[]; remember?: string } | null> {
+  const { req, d, state, user, places } = ctx;
   const list = activeList(state);
-  const byId = new Map(ctx.listings.map((l) => [l.locked ? l.teaser.id : l.property.id, l]));
+  const byId = new Map(ctx.listings.map((l) => [listingId(l), l]));
   const nameOf = (id: string) => {
     const l = byId.get(id);
     return !l ? "?" : l.locked ? "Off-market deal (details need an NDA)" : l.property.name;
   };
-  const listText = list
-    .slice(0, 12)
-    .map((id, i) => `${i + 1}. ${nameOf(id)}`)
-    .join("\n");
   const mandate = user.role === "investor" ? user.mandate : undefined;
-  const pending = state.pending?.details;
 
-  const system = `You decide what an investor's message asks Knight Frank's commercial property portal to do.
-Reply with ONE JSON object and nothing else (no second version):
-{"tool": "...", "targets": [ ... ], "about": "...", "mode": "...", "set": { ... }, "remove": [ ... ], "excludeRegions": [ ... ], "anywhere": false, "topic": "...", "question": "...", "options": [ ... ]}
-
-tool (pick exactly one):
-- "search": find or refine listings (the default for anything about deals that isn't one of the others).
-- "compare": compare deals ("compare them", "compare the top 3 ...", "compare my favourites").
-- "explain": a question about deals already in play ("why is this yield higher?", "which is cheapest?", "are any of these worth a visit?", "what does my advisor think of these yields?").
-- "mandate": deals that suit the investor's saved mandate ("what would you recommend for me?", "a better property that would suit me"). Any change they ask for on top ("need not be just in Europe", "above 7%") goes in set/remove/excludeRegions/anywhere: it changes this search only, never the saved mandate.
-- "contact": the investor asks to speak to someone, arrange a call, meeting or viewing, gives a time for one, or asks whether one is booked. Mentioning an advisor or a visit is NOT a contact request by itself.
-- "save": add deals to favourites.
-- "clarify": the message asks for two or more different searches at once ("hotels in Dubai and offices in London"), or it is genuinely unclear whether to keep the current filters. Put each choice, in a few words, in "options" (e.g. ["keep the current filters", "start a new search"]).
-- "other": not about the listings (small talk, general knowledge, account questions).
-
-targets: when the message points at deals in SHOWN DEALS ("the second one", "the first two", "those", a name), their 1-based positions in that list. Omit otherwise.
-about (explain/compare only): "saved" for the investor's favourites, "this" for the OPEN PAGE, otherwise "results".
-topic (contact only): "viewing" for a site visit or tour, otherwise "call". question (contact only): "status" if they ask whether a call is booked, "who" if they ask who their advisor is.
-
-How the search changes (search, compare and mandate only). Say only what THIS message changes; the app applies it to CURRENT FILTERS:
-- mode: "refine" keeps the current filters (the default for follow-ups: "only freehold", "under 100m", "yield less than 6"); "new" starts again from nothing (a new region AND a new asset class, "start again", "forget that").
-- set: the filters the message gives, with the keys below. A new asset class alone ("hotels instead") keeps the region.
-- Only what the message changes: a new price bound replaces only that bound; every other filter stays as it is (yield, region, asset class, the other price bound). "Show me properties less than 100m" changes maxPrice only.
-- remove: ONLY filters the message explicitly drops ("no price limit", "any yield"), from: "regions", "countries", "assets", "q", "price", "minPrice", "maxPrice", "yield", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "sort", "limit" ("no price limit" → ["price"]).
-- excludeRegions: regions to leave out ("not in Europe", "outside Europe", "except the UK" → ["europe"] / ["uk"]). Never translate an exclusion into "rest-of-world": that is a separate region (Latin America, Canada and others).
-- anywhere: true when the geography should be dropped ("not just Europe", "need not be in Europe", "anywhere", "globally", "worldwide").
-- "Better yield", "yields better" → set sort "yield-desc". "Cheaper" → set sort "price-asc". "The good ones" or "the best" → sort "match" when there is a mandate, else "yield-desc". "Back to the earlier ones" → mode "new" with the filters of that earlier search from the conversation.
-- Money: set currency ONLY if the message names one (€, £, $, dollars, euros, AED...); otherwise leave it out and the current currency is kept. Read misspellings ("millioon dollors" = million dollars). A yield is a percentage even without "%" ("yield less than 6" → maxYield 6).
-Keys for set:
-- regions: array of ${REGIONS.map((r) => `"${r.id}"`).join(", ")}. UK is separate from Europe.
-- assets: array of ${ASSET_CLASSES.map((a) => `"${a.id}" (${a.label})`).join(", ")}. Logistics, warehouses and data centres are "industrial".
-- countries: array, only from: ${ctx.countries.join(", ")}.
-- q: free-text keywords ONLY for a property name, city, street, tenant, or a type narrower than its asset class (e.g. "Manchester", "data centre", "cold storage", "care home", "student housing"). Never put asset-class words (logistics, warehouse, industrial, office, retail, hotel, mixed use), regions, countries or numbers here. For a narrower type, also set its asset class ("data centres" → assets ["industrial"], q "data centre").
-- currency: one of ${["EUR", "GBP", "USD", "AED", "SAR", "SGD", "HKD", "JPY", "AUD"].join(", ")}. The currency the user's prices are in (€ → EUR, £ → GBP, $ → USD). Default ${d.ccy}.
-- minPrice, maxPrice: numbers in MILLIONS of that currency ("€150m" → 150, "AED 1.2bn" → 1200).
-- minYield, maxYield: percentages ("above 6.5%" → minYield 6.5).
-- access: whether a deal is confidential. "nda" = off-market deals that need an NDA ("properties that have an NDA", "off-market deals", "confidential", "locked"); "signed" = deals whose NDA the investor has already signed ("which NDAs have I signed", "deals I have unlocked"); "open" = deals that need no NDA. Asking to see or be told about such deals is always "search" with this key. Never put NDA or off-market in q.
-- tenure: "freehold" or "leasehold" ("excluding leasehold" → "freehold").
-- minIncome: millions per year. minSize: square metres.
-- sort: one of ${SORTS.map((s) => `"${s.id}"`).join(", ")} ("highest-yielding" → "yield-desc").
-- limit: a number when the user asks for "the top N" / "the three ...".
-"Income-producing" needs no filter. Do not invent filters the user did not ask for. Never state how many deals match: the app counts them.`;
-
-  const context = [
-    `CURRENT FILTERS: ${JSON.stringify(compactFilters(ctx.prev, d))}`,
-    `SHOWN DEALS (${state.view === "compare" ? "in the compare view" : "in the results"}):\n${listText || "(none)"}`,
-    state.focusId ? `DEAL IN FOCUS ("it"): ${nameOf(state.focusId)}` : "",
-    req.viewing ? `OPEN PAGE ("this"): ${nameOf(req.viewing)}` : "",
-    `FAVOURITES: ${(req.saved ?? []).length}`,
-    `MANDATE: ${mandate ? "saved" : "none"}`,
-    `LAST ACTION: ${state.lastAction ?? req.lastAction ?? "none"}`,
-    pending ? `WAITING FOR CONFIRMATION: a ${pending.topic ?? "call"} request` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const messages: LlmMessage[] = [
-    { role: "system", content: system },
-    ...req.history.slice(-6).map((h) => ({ role: h.role, content: h.text }) as LlmMessage),
-    { role: "user", content: `${context}\n\nMESSAGE: ${req.message}` },
-  ];
-  const text = await chat(messages, { job: "fast", json: true, maxTokens: 1500 });
+  const key = readingKey(ctx, state.filters);
+  const known = state.question || ctx.answering ? undefined : readings.get(key);
+  const text = known ?? (await chat(promptFor(ctx, list, nameOf), { job: "fast", json: true, maxTokens: 1200, health: ctx.health }));
   if (!text) return null;
-  let raw: { tool?: unknown; action?: unknown; filters?: Record<string, unknown>; targets?: unknown; about?: unknown; topic?: unknown; question?: unknown; options?: unknown } & RawOps;
+  let raw: Raw;
   try {
     raw = JSON.parse(text);
   } catch {
@@ -276,20 +322,19 @@ Keys for set:
   // "action" is the older name of the same field; "answer" the older name of "explain".
   const name = String(raw.tool ?? raw.action ?? "search");
   const tool = name === "answer" ? "explain" : name;
-  // The filter change as operations on the current search (operations.ts). An
-  // older-style complete "filters" object is still accepted.
-  const ops = readOps(raw, d, ctx.countries, req.message);
+  // An older-style complete "filters" object is a new search: it gets the same checks.
+  if (raw.filters && !raw.set) raw = { ...raw, set: raw.filters, mode: "new" };
+  const { ops, notes, base } = readOps(raw, ctx);
   if (process.env.NODE_ENV !== "production" || process.env.ASSISTANT_DEBUG) {
-    console.info(`[assistant:ai-ops] ${JSON.stringify({ tool: raw.tool ?? raw.action, mode: raw.mode, set: raw.set, remove: raw.remove, excludeRegions: raw.excludeRegions, anywhere: raw.anywhere, targets: raw.targets })}`);
+    console.info(`[assistant:ai-ops] ${JSON.stringify({ tool: raw.tool ?? raw.action, mode: raw.mode, set: raw.set, remove: raw.remove, excludeRegions: raw.excludeRegions, anywhere: raw.anywhere, back: raw.back, targets: raw.targets, also: raw.also })}`);
   }
-  const applied = (base: Filters) => {
-    const r = raw.filters && !raw.set ? { filters: toFilters(raw.filters, d, ctx.countries), adjustments: [] } : applyOps(base, ops, d);
-    adjustments.push(...r.adjustments);
-    return r.filters;
+  const apply = (from: Filters) => {
+    const r = applyOps(from, ops, d, places);
+    return { filters: r.filters, adjustments: [...r.adjustments, ...notes] };
   };
-  const adjustments: string[] = [];
-  const filters = applied(ctx.prev);
-  const adjustmentsBefore = [...adjustments];
+  const also = (Array.isArray(raw.also) ? raw.also : []).map(cleanOption).filter((o): o is string => !!o);
+  const analysis = raw.detail === "analysis";
+
   // Positions are checked against the list the investor sees; anything else is ignored.
   let targets = Array.isArray(raw.targets)
     ? [...new Set(raw.targets.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= list.length).map((n) => list[n - 1]))]
@@ -298,65 +343,98 @@ Keys for set:
   const resolved = ref ? resolveReference(ref, state) : null;
   if (!targets.length && resolved && !resolved.problem) targets = resolved.ids;
   const asked = req.message.trim().slice(0, 60);
-  const unresolved = (): ToolCall | null =>
-    resolved?.problem ? { tool: "unresolved", problem: resolved.problem, listSize: resolved.listSize, asked } : null;
+  const unresolved = (): ToolCall | null => (resolved?.problem ? { tool: "unresolved", problem: resolved.problem, listSize: resolved.listSize, asked } : null);
   const about = raw.about === "saved" ? "saved" : raw.about === "this" && req.viewing ? "this" : "results";
+  const changes = ops.mode === "new" || ops.anywhere || ops.excludeRegions.length + ops.excludeCountries.length + ops.remove.length + Object.keys(ops.set).length > 0;
 
-  switch (tool) {
-    case "other":
-      return { tool: "other" };
-    case "greet":
-      return { tool: "greet" };
-    case "thanks":
-      return { tool: "thanks" };
-    case "mandate":
-      // The mandate is the starting point for this search only; it is never edited.
-      if (!mandate) return { tool: "search", filters, adjustments };
-      // It is the starting point, unless the open search already carries it and
-      // the message only changes something ("... but not in Europe").
-      adjustments.length = 0;
-      const m = mandateFilters(mandate, d);
-      const carriesMandate =
-        m.assets.every((a) => ctx.prev.assets.includes(a)) && (["minPrice", "maxPrice", "minYield", "tenure"] as const).every((k) => m[k] === ctx.prev[k]);
-      const changes = ops.anywhere || ops.excludeRegions.length > 0 || ops.remove.length > 0 || Object.keys(ops.set).length > 0;
-      const fromMandate = ops.mode === "new" || !carriesMandate || !changes;
-      return { tool: "search", filters: fromMandate ? applied(m) : filters, byMandate: true, adjustments: fromMandate ? adjustments : adjustmentsBefore };
-    case "clarify": {
-      const options = Array.isArray(raw.options) ? raw.options.map(cleanOption).filter((o): o is string => !!o).slice(0, 3) : [];
-      return options.length >= 2 ? { tool: "clarify", options } : { tool: "search", filters };
+  const call = ((): ToolCall => {
+    switch (tool) {
+      case "greet":
+      case "thanks":
+        return { tool };
+      case "nda": {
+        const id = targets[0] ?? state.focusId ?? req.viewing;
+        return { tool: "nda", id: id && byId.get(id)?.locked ? id : undefined };
+      }
+      case "mandate": {
+        // The mandate is the starting point for this search only; it is never edited.
+        if (!mandate) return { tool: "search", ...apply(base), analysis };
+        // Unless the open search already carries it and the message only changes something ("... but not in Europe").
+        const m = mandateFilters(mandate, d);
+        const carried = m.assets.every((a) => ctx.prev.assets.includes(a)) && (["minPrice", "maxPrice", "minYield", "tenure"] as const).every((k) => m[k] === ctx.prev[k]);
+        return { tool: "search", ...apply(ops.mode === "new" || !carried || !changes ? m : base), byMandate: true, analysis };
+      }
+      case "clarify": {
+        const options = (Array.isArray(raw.options) ? raw.options : []).map(cleanOption).filter((o): o is string => !!o).slice(0, 3);
+        return options.length >= 2 ? { tool: "clarify", options } : { tool: "search", ...apply(base) };
+      }
+      case "contact": {
+        const deal = targets.length === 1 ? targets[0] : contactDeal(null, state, req, ctx.listings, req.message);
+        const question = raw.question === "status" || raw.question === "who" || raw.question === "cancel" ? raw.question : undefined;
+        const details = readDetails(req.message);
+        return { tool: "contact", details: { ...details, topic: raw.topic === "viewing" && deal ? "viewing" : "call", propertyId: deal }, question, update: !question && !!state.pending && hasDetails(details) && !targets.length };
+      }
+      case "save":
+      case "unsave": {
+        const ids = targets.length ? targets : pointedAt(null, ctx);
+        return ids.length ? { tool, ids } : (unresolved() ?? { tool: "unresolved", problem: "no-focus", listSize: list.length, asked });
+      }
+      case "compare":
+        if (about === "saved") return { tool: "compare", ids: req.saved ?? [], analysis };
+        if (targets.length >= 2) return { tool: "compare", ids: targets, analysis };
+        return (!changes && unresolved()) || { tool: "compare", ...apply(base), analysis };
+      case "explain": {
+        const factsOnly = raw.detail === "facts";
+        if (about === "saved") return { tool: "explain", ids: req.saved ?? [], about, factsOnly };
+        if (about === "this") return { tool: "explain", ids: [req.viewing!], about, factsOnly };
+        if (targets.length) return { tool: "explain", ids: targets, about: "results", factsOnly };
+        const bad = unresolved();
+        if (bad) return bad;
+        // A question with nothing shown yet is answered from a search.
+        return list.length ? { tool: "explain", ids: list, about: "results", factsOnly } : { tool: "search", ...apply(base), analysis };
+      }
+      case "search":
+        if (raw.back && !state.searches.length) return { tool: "unresolved", problem: "no-earlier", listSize: 0, asked };
+        return { tool: "search", ...apply(base), analysis };
+      default:
+        // "other", or a tool that doesn't exist.
+        return { tool: "other" };
     }
-    case "contact": {
-      const deal = targets.length === 1 ? targets[0] : contactDeal(null, state, req, ctx.listings, req.message);
-      const question = raw.question === "status" || raw.question === "who" ? raw.question : undefined;
-      return { tool: "contact", details: { ...readDetails(req.message), topic: raw.topic === "viewing" && deal ? "viewing" : "call", propertyId: deal }, question };
-    }
-    case "save": {
-      const ids = targets.length ? targets : state.focusId ? [state.focusId] : req.viewing ? [req.viewing] : [];
-      return ids.length ? { tool: "save", ids } : (unresolved() ?? { tool: "unresolved", problem: "no-focus", listSize: list.length, asked });
-    }
-    case "compare":
-      if (about === "saved") return { tool: "compare", ids: req.saved ?? [] };
-      if (targets.length >= 2) return { tool: "compare", ids: targets };
-      return { tool: "compare", filters, adjustments };
-    case "explain": {
-      if (about === "saved") return { tool: "explain", ids: req.saved ?? [], about: "saved" };
-      if (about === "this") return { tool: "explain", ids: [req.viewing!], about: "this" };
-      if (targets.length) return { tool: "explain", ids: targets, about: "results" };
-      const bad = unresolved();
-      if (bad) return bad;
-      // A question with nothing shown yet is answered from a search.
-      if (list.length) return { tool: "explain", ids: list, about: "results" };
-      return { tool: "search", filters };
-    }
-    default:
-      return { tool: "search", filters, adjustments };
-  }
+  })();
+
+  // Only a complete search of its own (a place and a type) reads the same in another moment.
+  const complete = tool === "search" && raw.mode === "new" && !raw.back && !also.length && !!ops.set.assets && !!(ops.set.regions || ops.set.countries || ops.set.q) && base === ctx.prev;
+  if (complete && !known && !state.question && !ctx.answering) readings.set(key, text);
+  return { call, also, remember: complete ? text : undefined };
 }
 
-/** One of the AI's "which first?" options, reduced to plain short text. */
+/** The request to Claude: fixed instructions (cached), the last few messages, then the state and the message. */
+function promptFor(ctx: TurnContext, list: string[], nameOf: (id: string) => string): LlmMessage[] {
+  const { req, d, state, user, prev } = ctx;
+  const earlier = state.searches.map((s, i) => `${i + 1}. ${JSON.stringify(compactFilters(parseFilters(new URLSearchParams(s), d), d))}`);
+  const waiting = [state.pending && `a ${state.pending.details.topic} request`, state.favourites && "a change to the favourites"].filter(Boolean).join(" and ");
+  const context = [
+    `CURRENT FILTERS: ${JSON.stringify(compactFilters(prev, d))}`,
+    earlier.length ? `PREVIOUS SEARCHES:\n${earlier.join("\n")}` : "",
+    `SHOWN DEALS (${state.view === "compare" ? "in the compare view" : "in the results"}):\n${list.slice(0, 12).map((id, i) => `${i + 1}. ${nameOf(id)}`).join("\n") || "(none)"}`,
+    state.focusId ? `DEAL IN FOCUS ("it"): ${nameOf(state.focusId)}` : "",
+    req.viewing ? `OPEN PAGE ("this"): ${nameOf(req.viewing)}` : "",
+    `FAVOURITES: ${(req.saved ?? []).length}. MANDATE: ${user.role === "investor" && user.mandate ? "saved" : "none"}. LAST ACTION: ${state.lastAction ?? req.lastAction ?? "none"}.`,
+    waiting ? `WAITING FOR A YES: ${waiting}` : "",
+    state.question ? `YOU ASKED THEM TO CHOOSE: ${state.question.options.join(" / ")}` : "",
+    ctx.answering ? `(They picked this option after asking: ${ctx.answering})` : "",
+  ];
+  return [
+    { role: "system", content: UNDERSTAND, cache: true },
+    ...req.history.slice(-4).map((h) => ({ role: h.role, content: h.text.slice(0, h.role === "user" ? 500 : 300) }) as LlmMessage),
+    { role: "user", content: `${context.filter(Boolean).join("\n")}\n\nMESSAGE: ${req.message}` },
+  ];
+}
+
+/** One of the AI's options, reduced to plain short text. */
 function cleanOption(o: unknown): string | null {
   if (typeof o !== "string") return null;
-  const t = o.replace(/[^\p{L}\p{N}\s€£$%.,'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const t = o.replace(/[^\p{L}\p{N}\s€£$%.,'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 80);
   return t.length >= 3 ? t : null;
 }
 
@@ -375,45 +453,91 @@ function compactFilters(f: Filters, d: FilterDefaults) {
   return out;
 }
 
-type RawOps = { mode?: unknown; set?: AiFilters; remove?: unknown; excludeRegions?: unknown; anywhere?: unknown };
+type RawOps = { mode?: unknown; set?: AiFilters; remove?: unknown; excludeRegions?: unknown; excludeCountries?: unknown; anywhere?: unknown; back?: unknown };
 
-/** The AI's operations, checked: unknown keys and regions are dropped. Only the keys it set count. */
-function readOps(input: RawOps, d: FilterDefaults, countries: string[], message: string): FilterOps {
+const BOUNDS = ["minPrice", "maxPrice", "minYield", "maxYield", "minIncome", "minSize", "limit"] as const;
+const BOUND_LABEL = { minPrice: "minimum price", maxPrice: "maximum price", minYield: "minimum yield", maxYield: "maximum yield", minIncome: "minimum income", minSize: "minimum size", limit: "number of deals" };
+
+/**
+ * The AI's operations, checked: unknown keys and regions are dropped, and every
+ * number must come from the investor: said in the message (in digits or words),
+ * worked out by the app ("raise my budget by 20%"), or part of an earlier search.
+ * `notes` says what was left out; `base` is the search the operations apply to.
+ */
+function readOps(input: RawOps, ctx: TurnContext): { ops: FilterOps; notes: string[]; base: Filters } {
+  const { d, places, prev, state } = ctx;
+  const message = ctx.req.message;
   // The model sometimes nests the operations inside "set": lift them out.
-  const nested = (input.set ?? {}) as RawOps & Record<string, unknown>;
-  const raw: RawOps = {
-    ...input,
-    mode: input.mode ?? nested.mode,
-    remove: input.remove ?? nested.remove,
-    excludeRegions: Array.isArray(input.excludeRegions) && input.excludeRegions.length ? input.excludeRegions : nested.excludeRegions,
-    anywhere: input.anywhere === true || nested.anywhere === true,
-  };
-  // A number the AI sets must come from the message: it may not invent a
-  // threshold ("yields better" is a sort, not "above 7.1%"). Accepted if the
-  // built-in reader finds the same value, or the digits appear in the message.
-  const own = parseMessage(message, parseFilters(new URLSearchParams(""), d), d).filters;
-  const digits = new Set((normalise(message).match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
-  const stated = (k: "minPrice" | "maxPrice" | "minYield" | "maxYield" | "minIncome" | "minSize" | "limit", v: number) =>
-    own[k] === v || digits.has(v) || (k.endsWith("Price") || k === "minIncome" ? digits.has(v / 1000) : false);
-  const given = raw.set && typeof raw.set === "object" ? raw.set : {};
-  const all = toFilters(given, d, countries);
+  const nested = (input.set && typeof input.set === "object" ? input.set : {}) as RawOps & AiFilters;
+  const given = nested as Record<string, unknown>;
+  const all = toFilters(nested, d);
+  const has = (k: keyof AiFilters) => given[k] != null && given[k] !== "";
+  const words = normalise(message);
+  const geo = geography(words);
+  const notes: string[] = [];
   const set: Partial<Filters> = {};
-  const has = (k: keyof AiFilters) => (given as Record<string, unknown>)[k] != null && (given as Record<string, unknown>)[k] !== "";
+  let mode: FilterOps["mode"] = (input.mode ?? nested.mode) === "new" ? "new" : "refine";
+  let base = prev;
+
   if (has("regions") && all.regions.length) set.regions = all.regions;
   if (has("assets") && all.assets.length) set.assets = all.assets;
   if (has("countries") && all.countries.length) set.countries = all.countries;
   if (has("q") && all.q) set.q = all.q;
-  if (has("currency") && String(given.currency).toUpperCase() === all.ccy) set.ccy = all.ccy;
-  for (const k of ["minPrice", "maxPrice", "minYield", "maxYield", "tenure", "access", "minIncome", "minSize", "limit"] as const) {
-    if (has(k) && all[k] != null && (k === "tenure" || k === "access" || stated(k, all[k] as number))) (set as Record<string, unknown>)[k] = all[k];
-  }
   if (has("sort") && all.sort) set.sort = all.sort;
+  if (has("tenure") && all.tenure) set.tenure = all.tenure;
+  if (has("access") && all.access) set.access = all.access;
+
+  // Numbers
+  const own = parseMessage(message, parseFilters(new URLSearchParams(""), d), d, places).filters;
+  const digits = new Set((words.match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
+  const numbers = BOUNDS.filter((k) => has(k) && all[k] != null).map((k) => [k, all[k] as number] as const);
+  const said = (k: (typeof BOUNDS)[number], v: number) => own[k] === v || digits.has(v) || ((k.endsWith("Price") || k === "minIncome") && digits.has(v / 1000));
+  const back = Number(input.back ?? 0);
+  // "Go back to the European ones": by number, or recognised by its figures.
+  const earlier = state.searches.map((s) => parseFilters(new URLSearchParams(s), d));
+  const restored = earlier[back - 1] ?? (mode === "new" && !digits.size && numbers.length ? earlier.find((f) => numbers.every(([k, v]) => f[k] === v)) : undefined);
+  if (restored) {
+    base = restored;
+    mode = "refine";
+  }
+  const relative = relativeChange(words, base);
+  if (relative) {
+    mode = "refine";
+    if (relative.value != null) set[relative.key] = relative.value;
+    else notes.push(NO_BOUND[relative.key]);
+  } else {
+    for (const [k, v] of numbers) {
+      if (said(k, v) || base[k] === v) set[k] = v;
+      // A figure the message doesn't contain is ignored; said aloud if the message did have figures.
+      else if (digits.size) notes.push(`left out a ${BOUND_LABEL[k]} of ${v}, because I couldn't match it to a figure in your message`);
+    }
+  }
+
+  // Currency: only one the message names, or a misspelt one next to an amount.
+  const named = currenciesIn(message);
+  const ccy = has("currency") && String(given.currency).toUpperCase() === all.ccy ? all.ccy : undefined;
+  if (ccy && (named.includes(ccy) || (!named.length && digits.size > 0))) set.ccy = ccy;
+  else if (named.length && numbers.length) set.ccy = named[0];
+
   const regionIds = REGIONS.map((r) => r.id) as string[];
+  const rawExcluded = Array.isArray(input.excludeRegions) && input.excludeRegions.length ? input.excludeRegions : nested.excludeRegions;
+  let excludeRegions = Array.isArray(rawExcluded) ? (rawExcluded.filter((r) => regionIds.includes(r as string)) as RegionId[]) : [];
+  // "Not in Europe" read as "Rest of the World", or as Europe itself: the investor's words win.
+  if (geo.excluded.length && !excludeRegions.length && !geo.named.includes("rest-of-world") && set.regions?.every((r) => r === "rest-of-world" || geo.excluded.includes(r))) {
+    excludeRegions = geo.excluded;
+    delete set.regions;
+  }
+  const remove = input.remove ?? nested.remove;
   return {
-    mode: raw.mode === "new" ? "new" : "refine",
-    set,
-    remove: Array.isArray(raw.remove) ? raw.remove.filter((k): k is FilterKey => FILTER_KEYS.includes(k as FilterKey)) : [],
-    excludeRegions: Array.isArray(raw.excludeRegions) ? (raw.excludeRegions.filter((r) => regionIds.includes(r as string)) as RegionId[]) : [],
-    anywhere: raw.anywhere === true,
+    base,
+    notes,
+    ops: {
+      mode,
+      set,
+      remove: Array.isArray(remove) ? remove.filter((k): k is FilterKey => FILTER_KEYS.includes(k as FilterKey)) : [],
+      excludeRegions,
+      excludeCountries: toCountries(input.excludeCountries ?? nested.excludeCountries),
+      anywhere: input.anywhere === true || nested.anywhere === true,
+    },
   };
 }

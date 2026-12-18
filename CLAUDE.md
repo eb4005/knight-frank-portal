@@ -139,6 +139,7 @@ Tools/functions to expose:
 Rules:
 - Respect roles and NDAs; never leak confidential details.
 - Handle currencies: store prices with currency + a normalised base value (USD) for filtering; display in original currency (optionally with conversion). Use fixed demo FX rates, documented.
+- **Structure (Edwin, 2026-12-18): custom TypeScript pipeline in `lib/assistant/`, no LangGraph.** The app writes counts, figures and rankings; AI text is shown only if `grounding.ts` confirms every claim. Anything that sends or changes something needs an explicit "yes" to the assistant's last question; it never signs NDAs. Tests never call the real AI (`npm run test:live` does: ask first).
 - **Fallback:** if the AI API fails or no key is set, a deterministic keyword/regex parser handles common queries (region, asset class, yield above X, price below Y, freehold). The live demo must never depend on a single API call.
 - Model API key lives only in a server env var, never in client code.
 

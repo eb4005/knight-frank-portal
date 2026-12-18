@@ -336,7 +336,7 @@ Tests: 142 unit/regression tests (the 21 new ones: 4/21 passed on the deployed c
 - Replies about off-market deals are written by the app, never the AI, and show only what a locked card shows (region, asset class, price guide). Yield, country, size, tenure and income filters never match a locked deal, so they can't be used to probe one.
 - If Claude writes two JSON answers in one reply, the last complete one is used (`lib/assistant/json.ts`).
 
-### Documents, admin overview, profiles and overview additions (2026-12-18, not deployed: waiting for Edwin's review)
+### Documents, admin overview, profiles and overview additions (2026-12-18)
 Built from Edwin's approved "final handoff" package. Decided with Edwin: no invitations, no database, no email.
 - **PDFs** (`lib/pdf-brand.ts`): every generated PDF has the red logo top left (drawn as vectors inside the file, so it works offline and in print), "Capital Access" top right, a divider, the disclosures and page numbers. Long IMs now continue on a second page instead of running into the footer. The filename, access check and activity record are unchanged.
 - **NDA signature record** (`/property/<id>/nda`, new): a PDF of who signed, when, the terms shown and whether Knight Frank confirmed it. It is made from the signed cookie and says it is a record, not a binding agreement. Only the investor who signed can open it; everyone else gets "Not found". The terms live in `lib/nda-terms.ts`, shared with the signing window.
@@ -345,3 +345,15 @@ Built from Edwin's approved "final handoff" package. Decided with Edwin: no invi
 - **Account menu, My profile (`/profile`) and My enquiries (`/enquiries`)**. "Contact advisor" uses the existing enquiry flow without a property.
 - **Admin overview** (`components/admin/admin-overview.tsx`): separate from the advisor dashboard, which is unchanged. The chart shows days before the first record as "no records", not zero; investors with nothing recorded show "–".
 - **User access** (`/staff/access`, admins only): a directory for viewing only. Suspending or restoring people was left out: accounts are in a fixed file and the portal's storage is per browser, so a suspended person could simply use another browser. It needs a user database.
+
+### Assistant: corrections after the audit (2026-12-18)
+Decided by Edwin: keep the custom TypeScript pipeline and Claude Sonnet 5.5 (low effort); no LangGraph. No live AI calls were made for this work.
+- **The app writes the facts.** Counts, figures, rankings and "nothing matches" come from the data. Claude is asked for text only when the investor wants a view ("why?"), and every claim in it (names, prices, yields, sizes, tenure, places, rankings, "booked", "not stated") is checked in `grounding.ts`. If one claim can't be confirmed, the app's own summary is shown instead.
+- **"Yes" only answers the last question.** After any other message an old request is asked again. "Perfect", "great" and "thanks" never send anything. A question with options ("which first?") is remembered, so "the first one" means the option.
+- **Numbers and places** (`numbers.ts`, `places.ts`): "half a billion", "raise my budget by 20%" (worked out in code), "not in Europe", "What about Dubai?", "go back to my previous search". A country with nothing openly listed gets the same answer whether or not it hides an off-market deal, and the search is never widened silently.
+- **Two requests in one message:** the first is done; a call or a save is offered; anything else is named and done on "next".
+- **Actions, always after a yes:** save or remove favourites (same code as the hearts), a meeting request when there is a day and a time (same system as the Meetings page), a callback request without one, and the status of either. The assistant never signs an NDA.
+- **Confidentiality:** cached answers depend on the user, mandate, NDAs and current listing data. Earlier answers naming a deal that is locked again are removed from the history before the AI sees it.
+- **Cost:** on the 60 audit scenarios, AI calls fell from 163 to 97 and turns needing two calls from 72 to 5 (scripted AI; counts, not a bill). The instructions are now identical for everyone and marked for Claude's prompt cache. After two failures in a row the AI is left alone for 30 seconds.
+- **Tests:** the 60 audit scenarios are in `tests/assistant/audit.test.ts` (39/60 before, 60/60 after) and 81 new ones in `corrections.test.ts`. They run the real AI client on a fake SDK with the network blocked. Two fixtures changed, no expected results: A3 now marks its question as asking for analysis (simple searches no longer ask Claude for text), and C8 uses a deal whose WAULT really isn't stated (the audit's sentence about Randstad was false; it is now a must-reject test).
+- **Also found and fixed in the browser:** a message typed before the last answer's page had opened was read against the old page.

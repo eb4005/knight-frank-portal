@@ -11,16 +11,20 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 /** Other names for the zones we list ("UAE time", "GST", "UK time"…). */
 const ZONE_WORDS: [string, RegExp][] = [
   // "Paris / Madrid / Berlin" → any of the three
-  ...TIME_ZONES.map((z): [string, RegExp] => [z.id, new RegExp(`\\b(${z.label.toLowerCase().split(" / ").join("|")})\\b`)]),
+  ...TIME_ZONES.map((z): [string, RegExp] => {
+    const city = z.label.toLowerCase().split(" / ").join("|");
+    return [z.id, new RegExp(`\\b(${city})('s)? time\\b|(\\d ?(am|pm|a\\.m\\.|p\\.m\\.)?|:\\d\\d|noon|midday),? (in )?\\(?(${city})\\b`)];
+  }),
   ["Asia/Dubai", /\b(uae|gst|gulf) time\b|\bgst\b/],
   ["Europe/London", /\b(uk|gmt|bst|british) time\b|\b(gmt|bst)\b/],
   ["America/New_York", /\b(est|edt|eastern)( time)?\b/],
   ["Asia/Riyadh", /\b(saudi|ksa) time\b/],
 ];
 
-/** "Yes", "go ahead", "sounds good": agreeing, with nothing else asked. */
+/** "Yes", "go ahead", "sounds good": agreeing, with nothing else asked. Politeness on
+ * its own ("perfect", "great", "ok", "thanks") is not a go-ahead: it never sends anything. */
 export function isYes(message: string) {
-  return /^(yes|yeah|yep|yup|sure|ok(ay)?|go ahead|please do|please|do it|send it|confirm(ed)?|that works|sounds good|perfect|correct|absolutely|of course)([ ,!.]+(please|thanks|thank you|send it|go ahead|do it))*[ !.]*$/i.test(message.trim());
+  return /^((ok(ay)?|great|perfect|thanks)[ ,!.]+)?(yes|yeah|yep|yup|sure|go ahead|please do|do it|send it|save it|remove it|confirm(ed)?|that works|sounds good|absolutely|of course)([ ,!.]+(please|thanks|thank you|send it|save it|remove it|go ahead|do it|confirm|ok))*[ !.]*$/i.test(message.trim());
 }
 
 /** "No", "cancel", "never mind": declining, with nothing else asked. */
@@ -41,6 +45,7 @@ export function readDetails(message: string, now = new Date(), zoneHint?: string
   const t = ` ${message.toLowerCase().replace(/\s+/g, " ")} `;
   const out: Partial<ContactDetails> = {};
 
+  // "The hotel in Dubai" names a place; "Dubai time", "3 pm Dubai" and "10:30 in London" name a zone.
   const tz = ZONE_WORDS.find(([, re]) => re.test(t))?.[0];
   if (tz) out.tz = tz;
   const zone = tz ?? zoneHint ?? ADVISOR_TZ;
@@ -83,6 +88,22 @@ export function readDetails(message: string, now = new Date(), zoneHint?: string
 
 /** True when the message gives any detail of when (or in which zone) to meet. */
 export const hasDetails = (d: Partial<ContactDetails>) => !!(d.day || d.dayPart || d.time || d.tz);
+
+/**
+ * True when the message is nothing but a time for a call ("tomorrow at 3 pm
+ * Dubai time", "make it Monday instead"), so it can't be a new question.
+ */
+export function isOnlyDetails(message: string) {
+  if (!hasDetails(readDetails(message))) return false;
+  const rest = message
+    .toLowerCase()
+    .replace(/\b\d{1,2}(?:[:.]\d{2})? ?(?:am|pm|a\.m\.|p\.m\.)(?![a-z])|\b\d{1,2}[:.]\d{2}\b/g, " ")
+    .replace(/\b\d{1,2}(?:st|nd|rd|th)? (?:of )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/g, " ")
+    .replace(new RegExp(`\\b(${[...WEEKDAYS, ...TIME_ZONES.flatMap((z) => z.label.toLowerCase().split(" / "))].join("|")})\\b`, "g"), " ")
+    .replace(/\b(day after tomorrow|tomorrow|today|tonight|morning|afternoon|evening|noon|midday|time|uae|gst|gulf|uk|gmt|bst|british|est|edt|eastern|saudi|ksa)\b/g, " ")
+    .replace(/\b(can|could|would|we|you|i|i'm|am|is|it|do|make|change|move|instead|how|what|about|at|on|in|the|for|around|by|say|let's|lets|please|maybe|works?|better|free|prefer|to|then|and|or|next|this|that|of|be|good|fine|suits?|me|ok|okay|no|yes|sorry|actually|thanks?)\b/g, " ");
+  return !/[a-z0-9]/.test(rest.replace(/'s\b/g, ""));
+}
 
 /** Adds new details to earlier ones; a time on its own keeps the day already given. */
 export function mergeDetails(prev: ContactDetails, next: Partial<ContactDetails>, now = new Date()): ContactDetails {

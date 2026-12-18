@@ -8,13 +8,14 @@ import {
 } from "@/lib/filters";
 import { ASSET_CLASSES, REGIONS, type AssetClassId, type RegionId } from "@/lib/taxonomy";
 import type { Currency } from "@/lib/types";
+import { countryName } from "./places";
 
 // What the assistant decides a message means, before any data is touched.
 // Both the AI and the built-in parser produce an Intent; the app then runs the
 // same filter code as the portal. The AI never searches or invents listings.
 
-/** "contact": wants a call, meeting or the advisor. "other": not about the listings at all. */
-export type Action = "search" | "compare" | "answer" | "contact" | "other";
+/** What the built-in parser recognises. */
+export type Action = "search" | "compare" | "answer";
 
 /** The filters as the AI writes them: loose JSON that is checked before use. */
 export type AiFilters = {
@@ -57,9 +58,10 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /**
  * Turn the AI's JSON into a valid Filters object. Anything unknown or out of
  * range is dropped, so a confused or manipulated answer can't break the portal:
- * regions, asset classes, countries, currencies and sorts must be on our lists.
+ * regions, asset classes, currencies and sorts must be on our lists. Any real
+ * country is kept, also one without listings: the app says so in the reply.
  */
-export function toFilters(ai: AiFilters, d: FilterDefaults, knownCountries: string[]): Filters {
+export function toFilters(ai: AiFilters, d: FilterDefaults): Filters {
   const pick = <T extends string>(values: unknown, options: readonly { id: T; label: string }[]) =>
     [
       ...new Set(
@@ -69,13 +71,7 @@ export function toFilters(ai: AiFilters, d: FilterDefaults, knownCountries: stri
       ),
     ];
 
-  const countries = [
-    ...new Set(
-      asList(ai.countries)
-        .map((c) => knownCountries.find((k) => norm(k) === norm(c)))
-        .filter((x): x is string => !!x),
-    ),
-  ];
+  const countries = toCountries(ai.countries);
   const ccy = String(ai.currency ?? "").toUpperCase();
   const sort = String(ai.sort ?? "");
   const limit = num(ai.limit, 50);
@@ -105,6 +101,4 @@ export function toFilters(ai: AiFilters, d: FilterDefaults, knownCountries: stri
   };
 }
 
-export function toAction(v: unknown): Action {
-  return v === "compare" || v === "answer" || v === "contact" || v === "other" ? v : "search";
-}
+export const toCountries = (v: unknown): string[] => [...new Set(asList(v).map(countryName).filter((x): x is string => !!x))];

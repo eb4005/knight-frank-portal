@@ -12,6 +12,6 @@ vi.mock("@/lib/signed-cookie", () => ({ readSigned: async () => null, writeSigne
 // The AI is off unless a test scripts it (see llm-mock.ts). Nothing reaches Claude.
 vi.mock("@/lib/assistant/llm", () => ({
   aiConfigured: () => llm.enabled,
-  chat: (messages: { role: string; content: string }[], opts: { job: "fast" | "smart"; json?: boolean }) => llm.handle(messages, opts),
-  lastFailure: () => llm.failure,
+  chat: (messages: { role: string; content: string }[], opts: { job: "fast" | "smart"; json?: boolean; health?: { failed?: string } }) => llm.handle(messages, opts),
+  resetOutage: () => {},
 }));

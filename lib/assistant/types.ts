@@ -28,7 +28,12 @@ export type RequestProposal = {
   propertyId?: string;
   propertyName?: string;
   advisorName: string;
+  /** Set once a day and a time are known: the request goes to the meetings system as this slot. Without it, it is a callback request. */
+  meeting?: { date: string; time: string; tz: string; label: string };
 };
+
+/** Deals to add to (or take off) the favourites, once the investor agrees. */
+export type FavouriteProposal = { action: "save" | "unsave"; deals: { id: string; name: string }[] };
 
 export type AssistantResponse = {
   reply: string;
@@ -36,18 +41,22 @@ export type AssistantResponse = {
   href?: string;
   /** Results behind `href` (portal only). */
   count?: number;
-  /** "ai" when the language model answered, "fallback" for the built-in parser, "app" for fixed replies (calls, greetings). */
+  /** "ai" when the language model answered, "fallback" for the built-in parser, "app" for replies the app writes itself from the data. */
   source: "ai" | "fallback" | "app";
   /** true = show the link but don't navigate (answers about the shortlist or the open property). */
   stay?: boolean;
   /** Offer to send a call or viewing request (shown with a "Send request" button). */
   proposal?: RequestProposal;
+  /** Offer to change the favourites (shown with a confirm button). */
+  favourites?: FavouriteProposal;
   /** The filters behind this answer (a portal query string), so the next message builds on them. */
   query?: string;
   /** What this answer did: shown results or opened the compare view. */
   action?: "search" | "compare";
   /** The conversation state after this answer; the window sends it back with the next message. */
   state?: ConversationState;
-  /** The investor said yes: the window sends the offered request now, as if Send were pressed. */
+  /** The investor said yes: the window carries out the offer now, as if its button were pressed. */
   autoSend?: boolean;
+  /** What `autoSend` carries out: a slot in the meetings system, a callback request, or a change to the favourites. */
+  send?: { kind: "meeting" | "callback" | "favourites" };
 };

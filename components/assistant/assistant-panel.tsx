@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowRight, Check, Loader2, MessageSquare, Phone, RotateCcw, SendHorizontal, X } from "lucide-react";
+import { ArrowRight, Check, Heart, Loader2, MessageSquare, Phone, RotateCcw, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { requestMeetingAction } from "@/app/actions/meetings";
 import { Logo } from "@/components/brand/logo";
-import { readShortlist } from "@/components/property/use-shortlist";
+import { readShortlist, setSaved } from "@/components/property/use-shortlist";
 import type { ConversationState } from "@/lib/assistant/state";
-import type { AssistantResponse, ChatTurn, RequestProposal } from "@/lib/assistant/types";
+import type { AssistantResponse, ChatTurn, FavouriteProposal, RequestProposal } from "@/lib/assistant/types";
 import { withCurrentView } from "@/lib/portal-view";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ type Msg = ChatTurn & {
   stay?: boolean;
   /** A call or viewing request offered by the assistant, and what the investor did with it. */
   proposal?: RequestProposal;
+  /** A change to the favourites offered by the assistant. */
+  favourites?: FavouriteProposal;
   /** "replaced": a later message updated this request (only the newest one can be sent). */
   requestState?: "sent" | "cancelled" | "replaced";
   query?: string;
@@ -34,6 +37,8 @@ type State = { open: boolean; turns: Msg[]; conv?: ConversationState };
 const EMPTY: State = { open: false, turns: [] };
 const key = (userId: string) => `kf_chat_${userId}`;
 const listeners = new Set<() => void>();
+/** One request or change at a time per user, whatever is pressed or typed meanwhile. */
+const sending = new Set<string>();
 let cache: { raw: string | null; state: State } = { raw: null, state: EMPTY };
 
 function read(userId: string): State {
@@ -73,12 +78,14 @@ export function useAssistant(userId: string) {
   const state = useSyncExternalStore(subscribe, () => read(userId), () => EMPTY);
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  /** The page an answer is opening, until it has opened. */
+  const opening = useRef<{ from: string; at: number } | null>(null);
 
   const set = (patch: Partial<State>) => write(userId, { ...read(userId), ...patch });
 
   async function ask(message: string) {
     const text = message.trim();
-    if (!text || pending) return;
+    if (!text || pending || sending.has(userId)) return;
     const before = read(userId).turns;
     const conv = read(userId).conv;
     write(userId, { ...read(userId), open: true, turns: [...before, { role: "user", text }] });
@@ -88,7 +95,10 @@ export function useAssistant(userId: string) {
     // search (also when that answer opened the compare view).
     const last = [...before].reverse().find((t) => t.role === "assistant" && !t.error && (t.query != null || t.href));
     const lastQuery = last?.query ?? (last?.href?.startsWith("/portal") ? (last.href.split("?")[1] ?? "") : "");
-    const current = window.location.pathname === "/portal" ? window.location.search : lastQuery;
+    // Typed before the last answer's page has opened: that page is the one meant, not the one being left.
+    const { pathname, search } = window.location;
+    const leaving = opening.current && opening.current.from === pathname + search && Date.now() - opening.current.at < 8_000;
+    const current = pathname === "/portal" && !leaving ? search : lastQuery;
 
     let reply: Msg;
     let autoSend = false;
@@ -118,6 +128,7 @@ export function useAssistant(userId: string) {
             source: data.source,
             stay: data.stay,
             proposal: data.proposal,
+            favourites: data.favourites,
             query: data.query,
             action: data.action,
           }
@@ -125,19 +136,31 @@ export function useAssistant(userId: string) {
     } catch {
       reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
     }
-    // A newer version of a request replaces the earlier cards, so only one can be sent.
-    const earlier = read(userId).turns.map((t) => (reply.proposal && t.proposal && !t.requestState ? { ...t, requestState: "replaced" as const } : t));
+    // A newer offer replaces the earlier cards, and an offer dropped in words
+    // ("no") can't be sent later from its card: only one thing is ever waiting.
+    const now = reply.error ? undefined : read(userId).conv;
+    const earlier = read(userId).turns.map((t) => {
+      if (t.requestState || reply.error || !(t.proposal || t.favourites)) return t;
+      if (t.proposal ? reply.proposal : reply.favourites) return { ...t, requestState: "replaced" as const };
+      return (t.proposal ? now?.pending : now?.favourites) ? t : { ...t, requestState: "cancelled" as const };
+    });
     write(userId, { ...read(userId), open: true, turns: [...earlier, reply] });
     setPending(false);
     // "Yes" to a pending request: send it, exactly as if Send had been pressed.
-    if (reply.proposal && autoSend) {
-      await sendRequest(read(userId).turns.length - 1, reply.proposal.when);
+    if (autoSend && (reply.proposal || reply.favourites)) {
+      const at = read(userId).turns.length - 1;
+      if (reply.proposal) await sendRequest(at, reply.proposal.when);
+      else changeFavourites(at);
       return;
     }
     // Show the results: the portal reads its filters from the address, so the
     // grid, chips and counts update to match the answer.
     const href = !reply.stay && reply.href && withCurrentView(reply.href);
-    if (href && href !== window.location.pathname + window.location.search) router.push(href);
+    const from = window.location.pathname + window.location.search;
+    if (href && href !== from) {
+      opening.current = { from, at: Date.now() };
+      router.push(href);
+    }
   }
 
   /** Marks the offered request on turn `index` as sent or cancelled. */
@@ -145,18 +168,41 @@ export function useAssistant(userId: string) {
     const turns = read(userId).turns.map((t, i) => (i === index ? { ...t, requestState } : t));
     // Sent or cancelled with the buttons: nothing is waiting for a "yes" any more.
     const conv = read(userId).conv;
-    const settled = requestState && conv ? { ...conv, pending: undefined } : conv;
+    const was = turns[index];
+    const settled = requestState && conv ? { ...conv, ...(was?.favourites ? { favourites: undefined } : { pending: undefined }) } : conv;
     write(userId, { ...read(userId), turns: extra ? [...turns, extra] : turns, conv: settled });
   };
 
-  /** "Send request": only now does anything reach the advisor. */
+  /** "Save": changes the favourites with the same code as the hearts, and says so only once the browser has kept it. */
+  function changeFavourites(index: number) {
+    const t = read(userId).turns[index];
+    const f = t?.favourites;
+    if (!f || t.requestState) return;
+    const names = f.deals.map((p) => p.name).join(" and ");
+    const ok = setSaved(userId, f.deals.map((p) => p.id), f.action === "save");
+    settle(
+      index,
+      ok ? "sent" : undefined,
+      ok
+        ? { role: "assistant", text: f.action === "save" ? `Added ${names} to your favourites.` : `Removed ${names} from your favourites.`, href: "/favourites", stay: true, source: "app" }
+        : { role: "assistant", text: "Your browser didn't keep that change, so your favourites are as they were. Try the heart on the deal's card.", error: true },
+    );
+  }
+
+  /** "Send request": only now does anything reach the advisor. A request is sent once, however often it is pressed. */
   async function sendRequest(index: number, when: string) {
-    const p = read(userId).turns[index]?.proposal;
-    if (!p || pending) return;
+    const turn = read(userId).turns[index];
+    const p = turn?.proposal;
+    if (!p || turn.requestState || sending.has(userId)) return;
+    sending.add(userId);
     setPending(true);
     let reply: Msg;
     let ok = false;
     try {
+      if (p.meeting) {
+        ({ ok, reply } = await sendMeeting(p, p.meeting));
+        return settle(index, ok ? "sent" : undefined, reply);
+      }
       const res = await fetch("/api/assistant/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -174,9 +220,11 @@ export function useAssistant(userId: string) {
         : { role: "assistant", text: data.error ?? "The request couldn't be sent. Please try again.", error: true };
     } catch {
       reply = { role: "assistant", text: "I couldn't reach the server. Check your connection and try again.", error: true };
+    } finally {
+      sending.delete(userId);
+      setPending(false);
     }
     settle(index, ok ? "sent" : undefined, reply);
-    setPending(false);
   }
 
   return {
@@ -185,10 +233,22 @@ export function useAssistant(userId: string) {
     pending,
     ask,
     sendRequest,
+    changeFavourites,
     cancelRequest: (index: number) => settle(index, "cancelled"),
     setOpen: (open: boolean) => set({ open }),
     reset: () => write(userId, { open: true, turns: [], conv: undefined }),
   };
+}
+
+/** A request with an exact time goes to the same meetings system as the Meetings page. */
+async function sendMeeting(p: RequestProposal, m: NonNullable<RequestProposal["meeting"]>): Promise<{ ok: boolean; reply: Msg }> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ date: m.date, time: m.time, tz: m.tz, duration: "30", topic: p.topic, propertyId: p.propertyId ?? "" })) form.set(k, v);
+  const res = await requestMeetingAction(undefined, form);
+  const first = p.advisorName.split(" ")[0];
+  return res?.ok
+    ? { ok: true, reply: { role: "assistant", text: `Your meeting request for ${m.label} has gone to ${p.advisorName}. Nothing is booked until ${first} confirms; you can follow it on your Meetings page.`, href: "/meetings", stay: true, source: "app" } }
+    : { ok: false, reply: { role: "assistant", text: res?.error ?? "The request couldn't be sent. Please try again.", error: true } };
 }
 
 export const EXAMPLES = [
@@ -332,11 +392,22 @@ export function AssistantPanel({ chat, investor = false }: { chat: ReturnType<ty
                             ? "Open your favourites"
                             : t.href.startsWith("/property/")
                               ? "Open the property"
-                              : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
+                              : t.href.startsWith("/meetings")
+                                ? "Open your meetings"
+                                : `View ${t.count === 1 ? "1 result" : `${t.count ?? ""} results`}`}
                         <ArrowRight className="size-3.5" />
                       </Link>
                     )}
                   </Bubble>
+                  {t.favourites && (
+                    <FavouriteCard
+                      change={t.favourites}
+                      state={t.requestState}
+                      pending={chat.pending}
+                      onConfirm={() => chat.changeFavourites(i)}
+                      onCancel={() => chat.cancelRequest(i)}
+                    />
+                  )}
                   {t.proposal && (
                     <RequestCard
                       proposal={t.proposal}
@@ -418,7 +489,31 @@ function Bubble({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A reply: paragraphs, with lines starting "- " shown as a list. Plain text only (no HTML). */
+/** The assistant's offer to change the favourites. Nothing changes until the investor agrees. */
+function FavouriteCard({ change, state, pending, onConfirm, onCancel }: { change: FavouriteProposal; state?: Msg["requestState"]; pending: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const save = change.action === "save";
+  if (state) {
+    const text = { sent: save ? "Saved to your favourites" : "Removed from your favourites", cancelled: "Cancelled, your favourites are unchanged.", replaced: "Updated below." }[state];
+    return <p className="mt-2 text-xs text-muted-foreground">{text}</p>;
+  }
+  return (
+    <div data-favourite-card className="mt-3 rounded-panel border border-line bg-white p-4">
+      <p className="flex items-center gap-2 text-sm font-medium text-ink">
+        <Heart className="size-4 text-crimson" /> {save ? "Add to favourites" : "Remove from favourites"}
+      </p>
+      <p className="mt-2 text-[13px] text-ink">{change.deals.map((p) => p.name).join(", ")}</p>
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" onClick={onConfirm} disabled={pending} className="h-9 rounded-lg bg-crimson px-3.5 text-sm font-medium text-white hover:bg-crimson-dark disabled:opacity-60">
+          {save ? "Save" : "Remove"}
+        </button>
+        <button type="button" onClick={onCancel} className="h-9 rounded-lg px-3 text-sm text-muted-foreground hover:text-ink">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** The assistant's offer to send a call or viewing request. Nothing is sent until "Send request". */
 function RequestCard({
   proposal: p,
@@ -461,17 +556,25 @@ function RequestCard({
         <dd className="text-ink">{p.advisorName}</dd>
         <dt className="text-muted-foreground">About</dt>
         <dd className="text-ink">{p.propertyName ?? "General (no specific property)"}</dd>
+        {p.meeting && (
+          <>
+            <dt className="text-muted-foreground">When</dt>
+            <dd data-meeting-time className="text-ink">{p.meeting.label}</dd>
+          </>
+        )}
       </dl>
-      <label className="mt-3 block text-[13px] text-muted-foreground">
-        Preferred time
-        <input
-          value={when}
-          onChange={(e) => setWhen(e.target.value)}
-          maxLength={60}
-          placeholder="e.g. today at 14:50"
-          className="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none placeholder:text-muted-foreground/60 focus-visible:border-ink"
-        />
-      </label>
+      {!p.meeting && (
+        <label className="mt-3 block text-[13px] text-muted-foreground">
+          Preferred time
+          <input
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            maxLength={60}
+            placeholder="e.g. today at 14:50"
+            className="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none placeholder:text-muted-foreground/60 focus-visible:border-ink"
+          />
+        </label>
+      )}
       <div className="mt-3 flex items-center gap-2">
         <button
           type="submit"
@@ -489,12 +592,13 @@ function RequestCard({
         </button>
       </div>
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        Goes to your advisor&apos;s enquiries inbox. They confirm the time with you.
+        {p.meeting ? "Goes to your advisor as a meeting request. To change the time, just tell me." : "Goes to your advisor's enquiries inbox. They confirm the time with you."}
       </p>
     </form>
   );
 }
 
+/** A reply: paragraphs, with lines starting "- " shown as a list. Plain text only (no HTML). */
 function ReplyText({ text, error }: { text: string; error?: boolean }) {
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const raw of text.split("\n")) {

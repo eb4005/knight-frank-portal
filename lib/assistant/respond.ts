@@ -5,22 +5,27 @@ import { formatIncome, formatMoney, formatPrice, formatSize, formatYieldOf, pric
 import { mandateFit } from "@/lib/recommend";
 import { assetClassLabel, REGIONS, regionLabel } from "@/lib/taxonomy";
 import type { Mandate, Property } from "@/lib/types";
-import { aiConfigured, chat } from "./llm";
+import { ungrounded, type Evidence } from "./grounding";
+import type { TurnContext } from "./interpret";
+import { chat, type Health } from "./llm";
 
-// Step 3 of a turn: writing the reply. The AI writes it from the rows the app
-// found (never from its own knowledge); without the AI, a template does.
-// Notices the investor must see (off-market deals, limits) are added by the app.
+// Step 3 of a turn: writing the reply. The app writes counts, figures, rankings
+// and notices itself, from the rows it found. Claude is asked only when the
+// investor wants a view ("why?", "which would you pick?"), sees only those rows,
+// and its text is shown only if every claim in it checks out (grounding.ts).
+
+export type Row = ReturnType<typeof row>;
 
 export type Facts = {
   basis: string | null;
   filters: string;
   total: number;
-  lockedInResults: number;
-  lockedHiddenByDetailFilters: number;
   mandateFits: number | null;
-  opening: string;
-  note: string;
-  rows: ReturnType<typeof row>[];
+  /** Specific deals were picked ("compare the first two"), rather than found by a search. */
+  picked?: boolean;
+  /** "Highest yield: …; lowest price: …", worked out from the data (comparisons). */
+  ranking?: string;
+  rows: Row[];
 };
 
 export type AboutFacts = {
@@ -28,7 +33,7 @@ export type AboutFacts = {
   mandate: string | null;
   /** Off-market deals among those asked about: named only as a count. */
   confidentialNotShown: number;
-  rows: (ReturnType<typeof row> & { id: string; highlights: string[]; mandateCheck: Partial<ReturnType<typeof mandateFit>> | null })[];
+  rows: (Row & { id: string; tenants?: string; highlights: string[]; mandateCheck: Partial<ReturnType<typeof mandateFit>> | null })[];
   /** The order the question asks for ("which has the highest yield?"), if any. */
   rank?: SortId;
 };
@@ -49,6 +54,7 @@ export function row(p: Property, fits: boolean, withSummary = false) {
     tenure: p.tenure,
     wault: p.wault ? `${p.wault} years` : "Not stated",
     fitsMandate: fits,
+    status: p.status === "under-offer" ? "under offer" : undefined,
     summary: withSummary ? p.summary?.slice(0, 220) : undefined,
   };
 }
@@ -64,33 +70,57 @@ export function statedCriteria(fit: ReturnType<typeof mandateFit>, m: Mandate): 
   return out;
 }
 
-// ─── Replies about search results ───────────────────────────────────────────
+// ─── The AI's part ──────────────────────────────────────────────────────────
 
-export async function respondResults(message: string, action: "search" | "compare" | "answer", facts: Facts) {
-  if (!aiConfigured()) return null;
-  const system = `You are the assistant in Knight Frank's private investment portal, writing for professional property investors.
-Answer the user's message using ONLY the DATA below. The listings in DATA are the complete search results the app found; the portal is already showing them.
-Rules:
-- Never invent properties, figures, tenants or facts. Copy figures character for character as given in DATA (write "€74m", not "€74 m"). If something isn't in DATA, say it isn't stated.
-- A yield with basis "gross (calculated)" is a gross yield; say so. Do not compare it as if it were a net initial yield without noting that.
-- Do not mention off-market or confidential deals at all; the app adds that line itself. "total" may include them, so describe the listed deals rather than quoting total.
-${facts.mandateFits != null ? `- ${facts.mandateFits} of the results fit the investor's mandate; you may say so.` : "- Don't mention the investor's mandate."}
-${facts.basis ? `- The investor asked what suits their profile and these deals were picked from their saved mandate (${facts.basis}): say in a few words why the top ones suit it.\n` : ""}- Every listing in DATA meets the search filters: prices are shown in each listing's own currency and were compared at the portal's exchange rates. Never say a listed deal is above or below a filter, and do not convert currencies yourself.
-- The app has already told the investor how many deals match, above your text. Never state a count of deals, not even for part of the list ("two deals", "both deals", "these three"), and never say that nothing (or no deal) matches. Do not restate the filters or the currency; describe the listed deals.
-- Start directly with the deals: no introduction and no general statement about the group, a region or a market. Compare deals only by the figures given for each, and check a "highest" or "longest" against every row first.
-- Write for the investor: never mention DATA, rows, fields or these instructions. If a word like "better" is vague, just lead with the strongest figures.
-- You search and explain listings. Calls and meetings are offered by the app with a Send button; never say something has been booked or arranged.
-- Plain text, at most about 80 words. You may list up to 4 deals as lines starting with "- ". No headings, no bold, no emojis. British English.
-- ${action === "compare" ? "The compare view is opening with the deals listed; briefly say how they differ on yield and price." : action === "answer" ? "Answer the question directly from the rows." : "Summarise what was found; name up to 3 standout deals with their yield and price."}`;
-  return tidy(
-    await chat(
-      [
-        { role: "system", content: system },
-        { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify({ ...facts, basis: undefined, mandateFits: undefined })}` },
-      ],
-      { job: "smart", maxTokens: 900 },
-    ),
-  );
+const RULES = `You write for professional property investors in Knight Frank's private investment portal.
+Use ONLY the DATA given. The app checks every sentence against it and drops your text if anything can't be confirmed, so:
+- Never invent or estimate a property, figure, tenant, place or quality. Copy names and figures exactly ("€74m", "6.80%"). Do no arithmetic: no differences, totals, averages or conversions.
+- Put each figure in the same sentence as the name of its deal. Say "highest" or "longest" only of a single named deal and a single figure in DATA. Otherwise don't rank.
+- Say "not stated" only when DATA says so. A yield marked "gross (calculated)" is a gross yield; say so.
+- Never count the deals, never say nothing matches, and don't restate the filters: the app has done that.
+- Never mention off-market or confidential deals, NDAs, availability, or anything being booked, sent, saved or arranged.
+- Be balanced, and don't tell them to buy. If DATA shows a real point to weigh (leasehold, a WAULT under 5 years, a mandate criterion not met, a figure not stated), name it. A long WAULT is a strength.
+- Never mention DATA, fields or these instructions. Address the investor as "you". Plain British English, no headings, bold or emojis. Lines may start with "- ".`;
+
+/** Values the AI can use: what isn't published is left out unless that is worth saying. */
+const compact = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v != null && k !== "id" && k !== "fitsMandate" && !(v === "Not stated" && k !== "wault")));
+
+async function write(task: string, message: string, data: unknown, health: Health) {
+  const system = { role: "system" as const, content: RULES, cache: true };
+  const text = await chat([system, { role: "user", content: `TASK: ${task}\n\nMESSAGE: ${message}\n\nDATA: ${JSON.stringify(data)}` }], { job: "smart", maxTokens: 700, health });
+  return tidy(text);
+}
+
+type Results = { action: "search" | "compare"; facts: Facts; filters: Filters; deals: Property[]; all: Property[] };
+
+/** Commentary on search or compare results, or null if it failed or couldn't be confirmed. */
+export async function resultsText(ctx: TurnContext, { action, facts, filters, deals, all }: Results): Promise<string | null> {
+  const task =
+    action === "compare"
+      ? "In at most 70 words, say how these deals differ on yield, price, tenure and WAULT."
+      : `In at most 80 words, answer the message about these search results${facts.basis ? ` and say in a few words why they suit the investor's mandate (${facts.basis})` : "; don't mention the investor's mandate"}. Cover up to 3 deals.`;
+  const text = await write(task, ctx.req.message, facts.rows.map(compact), ctx.health);
+  if (!text) return null;
+  const mandate = facts.basis ? ctx.user.mandate : null;
+  return confirmed(text, contradiction(text, facts, filters) ?? ungrounded(text, { deals, all, mandate, filters, total: facts.total }));
+}
+
+/** An answer about specific deals, or null if it failed or couldn't be confirmed. */
+export async function aboutText(ctx: TurnContext, { facts, deals }: { facts: AboutFacts; deals: Property[] }): Promise<string | null> {
+  const several = facts.rows.length > 1;
+  const task = `Answer the message about ${facts.about}${facts.mandate ? `. Their mandate: ${facts.mandate}. "mandateCheck" lists its criteria; true means met` : ""}. ${
+    several ? "One line per deal, each starting with its name, at most 100 words in all." : "Start with the deal's name; two or three short lines, at most 70 words."
+  } End by saying their Knight Frank advisor can help with next steps.`;
+  const text = await write(task, ctx.req.message, facts.rows.map(compact), ctx.health);
+  if (!text) return null;
+  const evidence: Evidence = { deals, all: deals, mandate: ctx.user.role === "investor" ? ctx.user.mandate : null };
+  return confirmed(text, leaksInstructions(text) ? "mentions internal wording" : (miscounts(text, new Set([deals.length])) ?? ungrounded(text, evidence)));
+}
+
+/** The text, unless a check found a reason to drop it (the app's own summary is shown instead). */
+function confirmed(text: string, problem: string | null) {
+  if (problem) console.warn(`assistant: AI text dropped, used the app's own summary (${problem})`);
+  return problem ? null : text;
 }
 
 /** The AI talking about its own input ("basis is null", "in DATA") instead of to the investor. */
@@ -98,9 +128,10 @@ export const leaksInstructions = (text: string) => /\bDATA\b|\bJSON\b|\bnull\b|\
 
 /** The result count and filters, written by the app from the search itself (never by the AI). */
 export function countLine(facts: Facts) {
+  if (facts.picked) return `Comparing ${facts.rows.length} deals side by side.`;
   const lead = facts.basis ? `Based on your mandate (${facts.basis}): ` : "";
   return facts.total === 0
-    ? `${lead}Nothing matches ${facts.filters}. Try widening the yield or price range, or another region.`
+    ? `${lead}Nothing matches ${facts.filters}. ${/\d/.test(facts.filters) ? "Try widening the yield or price range, or another region." : "Try another region or asset class."}`
     : `${lead}${facts.total} ${facts.total === 1 ? "opportunity matches" : "opportunities match"} ${facts.filters}.`;
 }
 
@@ -118,6 +149,16 @@ const CCY_MARK: [string, RegExp][] = [
   ["JPY", /\bjpy\b|¥/i],
 ];
 
+/** "Nine deals" when there are six. */
+function miscounts(text: string, allowed: Set<number>): string | null {
+  const claim = new RegExp(`\\b${NUMBER}\\s+(?:[a-z-]+\\s+){0,3}?(propert(?:y|ies)|listings?|deals?|opportunit(?:y|ies)|results?|assets?|options?)\\b(?!\\s+(?:in|of) (?:your|the) (?:mandate|portal))`, "g");
+  for (const m of text.toLowerCase().matchAll(claim)) {
+    const v = WORD_NUM[m[1]] ?? Number(m[1]);
+    if (!allowed.has(v) && !/\byears?\b/.test(m[0])) return `claims ${v} results`;
+  }
+  return null;
+}
+
 /**
  * Why an AI-written reply can't be used, or null if it is consistent with the
  * search: it may not claim a different number of results, claim that nothing
@@ -126,16 +167,14 @@ const CCY_MARK: [string, RegExp][] = [
 export function contradiction(text: string, facts: Facts, f: Filters): string | null {
   if (leaksInstructions(text)) return "mentions internal wording";
   const t = text.toLowerCase();
-  if (facts.total > 0 && /\b(no|zero|none of the|nothing)\b[^.]{0,40}\b(propert|listing|deal|opportunit|result|match|asset|option)/.test(t)) return "claims nothing matched";
-  if (/\bnothing (matches|matched|found)\b|\b0 (propert|listing|deal|opportunit|result)/.test(t) && facts.total > 0) return "claims nothing matched";
+  // "No properties match", but not "no stated WAULT for the asset".
+  const PLURAL = "(?:properties|listings|deals|opportunities|results|matches|assets|options)";
+  const nothing = new RegExp(`\\b(?:no|zero|0|none of the)\\s+(?:[a-z-]+\\s+){0,2}?${PLURAL}\\b|\\bno\\s+(?:[a-z-]+\\s+){0,2}?(?:property|listing|deal|opportunity|asset)\\s+(?:matches|meets|fits|is available|was found)\\b|\\bnothing (?:matches|matched|found|available|fits|meets)\\b|\\bnone (?:match|meet|fit|are available)\\b`);
+  if (facts.total > 0 && nothing.test(t)) return "claims nothing matched";
   // Only the search's own numbers may be quoted as a count (a stricter rule loses
   // little: a rejected text is replaced by the built-in summary).
-  const allowed = new Set([facts.total, facts.mandateFits ?? -1, f.limit ?? -1]);
-  const claim = new RegExp(`\\b${NUMBER}\\s+(?:[a-z-]+\\s+){0,3}?(propert(?:y|ies)|listings?|deals?|opportunit(?:y|ies)|results?|assets?|options?)\\b(?!\\s+(?:in|of) (?:your|the) (?:mandate|portal))`, "g");
-  for (const m of t.matchAll(claim)) {
-    const v = WORD_NUM[m[1]] ?? Number(m[1]);
-    if (!allowed.has(v)) return `claims ${v} results (search found ${facts.total})`;
-  }
+  const wrong = miscounts(t, new Set([facts.total, facts.mandateFits ?? -1, f.limit ?? -1]));
+  if (wrong) return wrong;
   for (const v of [f.minPrice, f.maxPrice, f.minIncome]) {
     if (v == null) continue;
     const at = new RegExp(`(\\S{0,4})\\s?${String(v).replace(".", "\\.")}\\s?(?:m\\b|mn\\b|million)\\s?(\\w*)`, "gi");
@@ -148,51 +187,35 @@ export function contradiction(text: string, facts: Facts, f: Filters): string | 
   return null;
 }
 
-/** The built-in reply when no AI is available: built only from the results. */
-export function templateResults(action: "search" | "compare" | "answer", facts: Facts) {
-  const parts: string[] = [];
-  if (facts.basis) parts.push(`Based on your mandate (${facts.basis}):`);
-  if (facts.total === 0) {
-    parts.push(`Nothing matches ${facts.filters}. Try widening the yield or price range, or another region.`);
-  } else {
-    parts.push(`${facts.total} ${facts.total === 1 ? "opportunity matches" : "opportunities match"} ${facts.filters}.`);
-    const top = facts.rows
-      .slice(0, 3)
-      .map((r) => `${r.name} (${r.yield}${r.yieldBasis?.startsWith("gross") ? " gross" : ""}, ${r.price})`);
-    if (top.length) parts.push(`${action === "compare" ? "Comparing" : "Top"}: ${top.join("; ")}.`);
-    if (facts.mandateFits) parts.push(`${facts.mandateFits} of these fit your mandate.`);
-  }
-  const locked = facts.lockedInResults + facts.lockedHiddenByDetailFilters;
-  if (locked) parts.push(`${locked} further off-market ${locked === 1 ? "deal needs" : "deals need"} an NDA.`);
-  if (facts.note) parts.push(facts.note);
-  return parts.join(" ");
+// ─── The app's own replies ──────────────────────────────────────────────────
+
+const deal = (r: Row) => `${r.name}, ${r.location.replace(/ \([^)]*\)$/, "")}: ${priceText(r)}, ${yieldText(r)}, ${r.tenure}${r.status ? `, ${r.status}` : ""}`;
+const priceText = (r: Row) => (r.price === "POA" ? "price on application" : r.priceType === "Guide price" ? `guide price ${r.price}` : r.priceType === "Sold for" ? `sold for ${r.price}` : r.price);
+const yieldText = (r: Row) => (/\d/.test(r.yield) ? `${r.yield}${r.yieldBasis?.startsWith("gross") ? " gross" : ""} yield` : `yield ${r.yield === "n/a" ? "n/a (development)" : "not stated"}`);
+
+/** The reply to a search or a comparison, built from the results. `text`: confirmed AI commentary, shown in place of the list. */
+export function templateResults(action: "search" | "compare", facts: Facts, text: string | null = null) {
+  if (!facts.picked && facts.total === 0) return countLine(facts);
+  const rows = action === "compare" ? facts.rows : facts.rows.slice(0, 3);
+  return [
+    countLine(facts),
+    text ?? rows.map((r) => `- ${deal(r)}`).join("\n"),
+    text ? "" : [facts.ranking, facts.mandateFits && !facts.basis ? `${facts.mandateFits} of these ${facts.mandateFits === 1 ? "fits" : "fit"} your mandate.` : ""].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
-// ─── Replies about specific deals ───────────────────────────────────────────
-
-export async function respondAbout(message: string, facts: AboutFacts) {
-  if (!aiConfigured()) return null;
-  const several = facts.rows.length > 1;
-  const system = `You are the assistant in Knight Frank's private investment portal. You are talking directly to a professional property investor: call them "you".
-DATA lists ${facts.about}. Answer their message using ONLY DATA.
-Rules:
-- Never invent properties, figures, tenants or facts. Copy figures exactly as written in DATA, with no added spaces ("€92m", "6.80%").
-- When asked why to choose a deal or whether it is good: give the case from its figures and highlights, and say how it fits your mandate. "mandateCheck" lists only the criteria you set; true means met. If one is not met, say which. Do not mention criteria that aren't listed, and never write the words mandateCheck, fitsMandate or DATA.
-- Be balanced: if DATA shows a real point to weigh (leasehold tenure, a WAULT under 5 years, a mandate criterion not met, or a key figure not stated), mention it in one line. If there is none, don't invent one; a long WAULT is a strength, not a risk. Do not tell them to buy; end by saying their Knight Frank advisor can help with next steps, in a few words. Calls and meetings are offered by the app with a Send button; never say one is booked.
-${several ? "- Several deals: one line per deal, each starting with its name, then one line on the main trade-off between them." : "- One deal: start with its name, then two or three short lines."}
-- A yield with basis "gross (calculated)" is a gross yield; say so. Otherwise just call it the yield.
-${facts.confidentialNotShown ? `- Mention that ${facts.confidentialNotShown} of the deals asked about are off-market and need an NDA before they can be discussed.
-` : ""}- Plain text, at most ${several ? 110 : 80} words. Lines may start with "- ". No headings, no bold or other markdown, no emojis. British English.`;
-  const data = { ...facts, confidentialNotShown: undefined, rank: undefined, rows: facts.rows.map((r) => ({ ...r, id: undefined })) };
-  return tidy(
-    await chat(
-      [
-        { role: "system", content: system },
-        { role: "user", content: `MESSAGE: ${message}\n\nDATA: ${JSON.stringify(data)}` },
-      ],
-      { job: "smart", maxTokens: 1000 },
-    ),
-  );
+/** "Highest yield: X (7.10%). Lowest price: Y (€58m)." from the data; a tie or a missing figure is left out. */
+export function rankingLine(deals: Property[]) {
+  const top = (value: (p: Property) => number | null, best: (...v: number[]) => number) => {
+    const known = deals.flatMap((p) => value(p) ?? []);
+    const at = deals.filter((p) => value(p) != null && value(p) === best(...known));
+    return known.length > 1 && at.length === 1 ? at[0] : null;
+  };
+  const y = top((p) => p.yield, Math.max);
+  const c = top((p) => p.priceUsd, Math.min);
+  return [y && `Highest stated yield: ${y.name} (${formatYieldOf(y)}${y.yieldCalculated ? " gross" : ""}).`, c && `Lowest stated price: ${c.name} (${formatPrice(c)}).`].filter(Boolean).join(" ");
 }
 
 const RANK_LABEL: Partial<Record<SortId, string>> = {
@@ -213,7 +236,8 @@ export function templateAbout(facts: AboutFacts) {
       : missed.length
         ? ` Meets ${check.length - missed.length} of ${check.length} mandate criteria (not: ${missed.join(", ")}).`
         : " Meets every part of your mandate.";
-    return `- ${r.name}, ${r.location}: ${r.price}, ${r.yield}${r.yieldBasis?.startsWith("gross") ? " gross" : ""} yield, ${r.tenure}, WAULT ${r.wault}.${fit}`;
+    const more = facts.rows.length === 1 ? ` Net income ${r.income}, size ${r.size}${r.tenants ? `, tenants: ${r.tenants}` : ""}.` : "";
+    return `- ${r.name}, ${r.location}: ${priceText(r)}, ${yieldText(r)}, ${r.tenure}, WAULT ${r.wault}${r.status ? `, ${r.status}` : ""}.${more}${fit}`;
   });
   const parts = [facts.rows.length === 1 ? "Here are the key facts:" : `The ${facts.rows.length} deals you asked about:`];
   const label = facts.rank && RANK_LABEL[facts.rank];
@@ -267,15 +291,18 @@ export function describeMandate(m: Mandate) {
 export function offMarketLine(n: number, f: Filters) {
   if (!n) return "";
   const what = f.assets.length ? `${f.assets.map((a) => assetClassLabel(a, true)).join(" or ")} ` : "";
-  const where = f.regions.length ? ` in ${f.regions.map(regionLabel).join(" or ")}` : "";
-  return `${n} off-market ${what}${n === 1 ? "deal" : "deals"}${where} may also be relevant. Their details are released after you sign an NDA.`;
+  const left = REGIONS.filter((r) => !f.regions.includes(r.id));
+  const where = !f.regions.length ? "" : f.regions.length >= 5 && left.length ? ` outside ${left.map((r) => r.label).join(" and ")}` : ` in ${f.regions.map(regionLabel).join(" or ")}`;
+  return `${n} off-market ${what}${n === 1 ? "deal" : "deals"}${where} may also be relevant. ${n === 1 ? "Its" : "Their"} details are released after you sign an NDA.`;
 }
 
 /** "Industrial & Logistics in Europe, yield ≥ 6%, up to €150m, freehold, top 3 by highest yield" */
 export function describeFilters(f: Filters) {
   const what = f.assets.length ? f.assets.map((a) => assetClassLabel(a, true)).join(" or ") : "all asset classes";
   const where = f.countries.length
-    ? f.countries.join(", ")
+    ? f.countries.length > 6
+      ? `${f.countries.length} countries`
+      : f.countries.join(", ")
     : f.regions.length
       ? f.regions.map(regionLabel).join(" or ")
       : "all regions";

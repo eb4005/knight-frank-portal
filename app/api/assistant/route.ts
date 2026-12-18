@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withoutLocked } from "@/lib/assistant/history";
 import { runAssistant } from "@/lib/assistant/run";
 import type { AssistantRequest, ChatTurn } from "@/lib/assistant/types";
 import { getCurrentUser } from "@/lib/auth";
@@ -51,7 +52,8 @@ export async function POST(request: Request) {
   // Checked field by field against this user's listings in sanitizeState; oversized state is ignored.
   const state = body.state && JSON.stringify(body.state).length <= 8_000 ? body.state : undefined;
 
-  const listings = toListings(await getProperties(), user, await getNdas(user));
-  const result = await runAssistant({ message, current, history, saved, viewing, lastAction, state }, user, listings, filterDefaultsFor(user));
+  const properties = await getProperties();
+  const listings = toListings(properties, user, await getNdas(user));
+  const result = await runAssistant({ message, current, history: withoutLocked(history, listings, properties), saved, viewing, lastAction, state }, user, listings, filterDefaultsFor(user));
   return NextResponse.json(result);
 }

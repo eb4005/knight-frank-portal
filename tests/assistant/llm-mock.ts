@@ -14,14 +14,11 @@ export const llm = {
   enabled: false,
   script: {} as Script,
   turn: 0,
-  /** What the real client would report for the last failure (see llm.ts lastFailure). */
-  failure: null as string | null,
   prompts: [] as { job: string; messages: Msg[] }[],
   reset() {
     this.enabled = false;
     this.script = {};
     this.turn = 0;
-    this.failure = null;
     this.prompts = [];
   },
   use(script: Script) {
@@ -29,11 +26,11 @@ export const llm = {
     this.enabled = true;
     this.script = script;
   },
-  async handle(messages: Msg[], opts: { job: "fast" | "smart"; json?: boolean }) {
+  async handle(messages: Msg[], opts: { job: "fast" | "smart"; json?: boolean; health?: { failed?: string } }) {
     this.prompts.push({ job: opts.job, messages });
     if (opts.json) {
       const out = this.script.understand?.[this.turn];
-      this.failure = out == null ? "claude-sonnet-5-5 HTTP 429 (rate limit)" : null;
+      if (out == null && opts.health) opts.health.failed = "claude-sonnet-5-5 HTTP 429 (rate limit)";
       return out == null ? null : typeof out === "string" ? out : JSON.stringify(out);
     }
     const r = this.script.reply;

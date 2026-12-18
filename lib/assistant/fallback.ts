@@ -1,4 +1,6 @@
-import { reconcile } from "./operations";
+import { relativeChange, wordsToDigits } from "./numbers";
+import { leaveOut, reconcile } from "./operations";
+import { coherentPlaces, countriesIn, countryName, NO_PLACES, withoutCountries, type Places } from "./places";
 import type { Access, FilterDefaults, Filters, SortId } from "@/lib/filters";
 import { REGIONS, type AssetClassId, type RegionId } from "@/lib/taxonomy";
 import type { Currency } from "@/lib/types";
@@ -29,35 +31,9 @@ const ASSET_WORDS: [AssetClassId, RegExp][] = [
   ["other", /\b(care homes?|healthcare|education|student|schools?|specialist)\b/],
 ];
 
-/** Countries named in the data, with a few common short forms. */
-const COUNTRY_ALIASES: Record<string, string> = {
-  uae: "United Arab Emirates",
-  "saudi arabia": "Saudi Arabia",
-  germany: "Germany",
-  france: "France",
-  spain: "Spain",
-  netherlands: "Netherlands",
-  poland: "Poland",
-  italy: "Italy",
-  portugal: "Portugal",
-  ireland: "Ireland",
-  singapore: "Singapore",
-  japan: "Japan",
-  "hong kong": "Hong Kong",
-  india: "India",
-  vietnam: "Vietnam",
-  indonesia: "Indonesia",
-  kenya: "Kenya",
-  nigeria: "Nigeria",
-  "south africa": "South Africa",
-  brazil: "Brazil",
-  canada: "Canada",
-  mexico: "Mexico",
-};
-
 const CURRENCY_WORDS: [Currency, RegExp][] = [
   ["EUR", /€|\beur(os?)?\b/],
-  ["GBP", /£|\bgbp\b|\bpounds?\b/],
+  ["GBP", /£|\bgbp\b|\bpounds?\b|\bsterling\b/],
   ["AED", /\baed\b|\bdirhams?\b/],
   ["SAR", /\bsar\b|\briyals?\b/],
   ["SGD", /\bsgd\b|\bs\$/],
@@ -76,6 +52,9 @@ const found = <T,>(text: string, table: [T, RegExp][]) => table.filter(([, re]) 
 /** Regions named in free text ("middleeast", "mid east", "asia pac"). Also used to check the AI's answer. */
 export const regionsIn = (text: string) => found(text.toLowerCase(), REGION_WORDS);
 
+/** The currencies named in the message. */
+export const currenciesIn = (text: string): Currency[] => found(normalise(text), CURRENCY_WORDS);
+
 const COUNT = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)";
 const toCount = (w: string) => NUMBER_WORDS[w] ?? Number(w);
 
@@ -85,7 +64,7 @@ const toCount = (w: string) => NUMBER_WORDS[w] ?? Number(w);
  * A number that is a yield, price or size ("6%", "€50m", "2 bn") never counts.
  */
 export function requestedCount(message: string): number | undefined {
-  const t = ` ${message.toLowerCase().replace(/\s+/g, " ").trim()} `;
+  const t = ` ${wordsToDigits(message.toLowerCase().replace(/\s+/g, " ").trim())} `;
   const notAmount = "(?!\\s*(?:%|percent|m\\b|mn\\b|bn\\b|b\\b|k\\b|million|billion|thousand|sq|yrs?|years?|\\.\\d|,\\d))";
   const patterns = [
     `\\bcompare (?:the |my |only |just )?(?:top |best |first )?${COUNT}${notAmount}\\b`,
@@ -132,14 +111,14 @@ function amounts(text: string) {
 const before = (text: string, at: number) => text.slice(Math.max(0, at - 22), at);
 
 /**
- * `cities`: the cities this user can see listings in. A named city becomes a
+ * `places`: the cities and countries this user can see listings in. A named city becomes a
  * text search for it (so "offices in Manchester" finds Manchester, not the whole UK).
  */
-export function parseMessage(message: string, prev: Filters, d: FilterDefaults, cities: string[] = []): Intent {
+export function parseMessage(message: string, prev: Filters, d: FilterDefaults, places: Places = NO_PLACES): Intent {
   const t = normalise(message);
   // Whole-word match on letters and digits only ("st. albans" ≈ "st albans").
   const words = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
-  const city = cities.find((c) => words(t).includes(words(c)));
+  const city = [...places.cities.values()].find((c) => words(t).includes(words(c.name)))?.name;
 
   let action: Action = "search";
   if (/\bcompare\b/.test(t)) action = "compare";
@@ -148,14 +127,18 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Regions named to be left out ("not in Europe", "outside the UK") or widened
   // beyond ("not just Europe", "anywhere"): never read as a region to search.
   const geo = geography(t);
-  const regions = found(t, REGION_WORDS).filter((r) => !geo.excluded.includes(r) && !geo.widened.includes(r));
+  const regions = geo.named.filter((r) => !geo.excluded.includes(r) && !geo.widened.includes(r));
   const assets = found(t, ASSET_WORDS);
+  const { wanted: countries, excluded: leftOut } = countriesIn(t);
+  // "Raise my budget by 20%": worked out from the current search.
+  const relative = relativeChange(t, prev);
   // A follow-up ("now only freehold", "and above 7%") refines the current view;
   // a new request with its own region or asset class starts fresh.
   const followUp =
     action === "answer" ||
     /^(now|only|just|also|and|but|then|what about|how about|show only|same|of these|those)\b/.test(t) ||
-    (regions.length === 0 && assets.length === 0);
+    !!relative ||
+    (regions.length === 0 && assets.length === 0 && countries.length === 0);
   // A new search keeps the currency the investor was working in.
   const f: Filters = followUp
     ? { ...prev }
@@ -164,20 +147,17 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   const set: Partial<Filters> = {};
 
   if (regions.length) {
-    f.regions = regions;
+    f.regions = set.regions = regions;
     f.countries = [];
   }
   if (city) {
-    f.q = city;
+    f.q = set.q = city;
     if (!regions.length) f.regions = [];
   }
   if (assets.length) f.assets = assets;
   // Data centres are a type within Industrial & Logistics: search for them by name too.
   if (/\bdata[\s-]*cent(er|re)s?\b/.test(t) && !city) f.q = "data centre";
-  const countries = Object.entries(COUNTRY_ALIASES)
-    .filter(([word]) => new RegExp(`\\b${word}\\b`).test(t))
-    .map(([, name]) => name);
-  if (countries.length) f.countries = [...new Set(countries)];
+  if (countries.length) f.countries = set.countries = countries;
 
   // Yield: "above 6.5%", "yielding over 7%", "6%+", "under 5%"
   const minYield =
@@ -190,9 +170,10 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Price: currency first, then bounds by the word before each amount.
   const currency = found(t, CURRENCY_WORDS)[0];
   const money = amounts(t);
-  if (money.length) {
+  if (relative?.value != null) f[relative.key] = set[relative.key] = relative.value;
+  else if (money.length && !relative) {
     if (currency) f.ccy = set.ccy = currency;
-    const between = t.match(/between\s/);
+    const between = /between\s|\d (?:million|billion|bn|mn|m) to \S?\d/.test(t);
     if (between && money.length >= 2) {
       f.minPrice = set.minPrice = Math.min(money[0].value, money[1].value);
       f.maxPrice = set.maxPrice = Math.max(money[0].value, money[1].value);
@@ -228,13 +209,14 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Geography: leave out excluded regions, or drop the restriction.
   if (geo.anywhere) { f.regions = []; f.countries = []; }
   if (geo.excluded.length) {
-    const start = f.regions.length ? f.regions : (REGIONS.map((r) => r.id) as RegionId[]);
-    f.regions = start.filter((r) => !geo.excluded.includes(r));
-    f.countries = [];
+    f.regions = leaveOut(f, geo.excluded);
   }
   if (f.regions.length === REGIONS.length) f.regions = [];
+  if (leftOut.length) f.countries = withoutCountries(f, leftOut, places);
+  coherentPlaces(f, set, places);
   // Inherit or convert the currency; drop a kept bound the new one contradicts.
   const adjustments = reconcile(prior, f, set);
+  if (relative && relative.value == null) adjustments.push(NO_BOUND[relative.key]);
 
   const top = requestedCount(t);
   if (top) f.limit = top;
@@ -243,7 +225,7 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   // Nothing recognised at all: treat the message as a keyword search (a name, city or tenant).
   const recognised =
     city || regions.length || assets.length || countries.length || minYield || maxYield || money.length || sort || top ||
-    geo.anywhere || geo.excluded.length || access ||
+    geo.anywhere || geo.excluded.length || leftOut.length || relative || access ||
     /freehold|leasehold/.test(t);
   const keywordOnly = action === "search" && !recognised;
   if (keywordOnly) {
@@ -258,10 +240,19 @@ export function parseMessage(message: string, prev: Filters, d: FilterDefaults, 
   return { action, filters: f, keywordOnly, adjustments };
 }
 
+/** Said when "raise my budget" has nothing to raise. Completes "I …". */
+export const NO_BOUND = {
+  maxPrice: "couldn't change the budget, because this search has no maximum price",
+  minPrice: "couldn't change the minimum price, because this search has none",
+  minYield: "couldn't change the yield, because this search has no minimum yield",
+  maxYield: "couldn't change the maximum yield, because this search has none",
+} as const;
+
 /** Lower case, single spaces, and common misspellings of money and yield words. */
 export function normalise(message: string) {
   return (
-    message
+    wordsToDigits(
+      message
       .toLowerCase()
       .replace(/\s+/g, " ")
       .trim()
@@ -269,7 +260,8 @@ export function normalise(message: string) {
       .replace(/\bbil+i?o+n?s?\b/g, "billion")
       .replace(/\bdol+[aoe]r?s?\b|\bdol+a?ers?\b/g, "dollars")
       .replace(/\beur?o?s\b/g, "euros")
-      .replace(/\s*(per ?cent|pct|percent)\b/g, "%")
+      .replace(/\s*(per ?cent|pct|percent)\b/g, "%"),
+    )
       // "yield less than 6" / "yielding at least 7": a yield is a percentage.
       .replace(/(\byield\w*\b[^\d%]{0,25}?)(\d+(?:\.\d+)?)(?![\d.]*\s*(?:%|m\b|mn\b|bn\b|b\b|k\b|million|billion|thousand|sq|years?))/g, "$1$2%")
   );
@@ -280,8 +272,9 @@ export function geography(t: string) {
   const excluded: RegionId[] = [];
   const widened: RegionId[] = [];
   // In the order they appear, so "outside Europe and the UK" excludes both.
+  // A country left out ("not in Germany") doesn't leave out its whole region.
   const hits = REGION_WORDS.flatMap(([id, re]) => {
-    const m = re.exec(t);
+    const m = [...t.matchAll(new RegExp(re, "g"))].find((x) => id === "uk" || id === "usa" || !countryName(x[0]) || !countriesIn(t).excluded.includes(countryName(x[0])!));
     return m ? [{ id, at: m.index, end: m.index + m[0].length }] : [];
   }).sort((x, y) => x.at - y.at);
   let prev: { kind: "excluded" | "widened" | null; end: number } = { kind: null, end: 0 };
@@ -297,5 +290,5 @@ export function geography(t: string) {
     prev = { kind, end: h.end };
   }
   const anywhere = widened.length > 0 || /\b(anywhere|globally|global|worldwide|world ?wide|all regions|any region|everywhere|any ?where in the world)\b/.test(t) && !/\banywhere but\b/.test(t);
-  return { excluded, widened, anywhere };
+  return { named: REGION_WORDS.map(([id]) => id).filter((id) => hits.some((h) => h.id === id)), excluded, widened, anywhere };
 }

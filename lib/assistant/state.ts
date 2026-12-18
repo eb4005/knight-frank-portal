@@ -13,7 +13,7 @@ import type { Currency } from "@/lib/types";
 /** What the investor is looking at: the results list, or the compare view. */
 export type View = "results" | "compare";
 
-export type LastAction = "search" | "compare" | "explain" | "contact" | "save" | "confirm" | "cancel" | "other";
+export type LastAction = "search" | "compare" | "explain" | "contact" | "save" | "unsave" | "confirm" | "cancel" | "other";
 
 /** A call or viewing request being put together over several messages. */
 export type ContactDetails = {
@@ -30,7 +30,17 @@ export type ContactDetails = {
   tz?: string;
 };
 
-export type Pending = { kind: "contact"; details: ContactDetails };
+/**
+ * `asked`: the assistant's last message asked for the go-ahead. Only then does
+ * a "yes" carry it out; after anything else in between, it is asked again.
+ */
+export type Pending = { kind: "contact"; details: ContactDetails; asked?: boolean };
+
+/** Deals waiting to be added to (or taken off) the favourites. */
+export type PendingFavourites = { action: "save" | "unsave"; ids: string[]; asked?: boolean };
+
+/** A question the assistant asked ("which would you like first?"), answered by "the first one", "yes"... */
+export type Question = { options: string[]; about: string };
 
 export type ConversationState = {
   v: 1;
@@ -46,15 +56,20 @@ export type ConversationState = {
   lastAction?: LastAction;
   /** Something waiting for the investor's "yes". */
   pending?: Pending;
+  favourites?: PendingFavourites;
+  question?: Question;
+  /** Earlier searches (portal query strings), newest first, for "go back to my previous search". */
+  searches: string[];
   /** Preferences said in passing ("in euros", "cheapest first") that carry to the next new search. */
   prefs: { ccy?: Currency; sort?: SortId };
 };
 
-export const EMPTY_STATE: ConversationState = { v: 1, filters: "", shownIds: [], comparedIds: [], view: "results", prefs: {} };
+export const EMPTY_STATE: ConversationState = { v: 1, filters: "", shownIds: [], comparedIds: [], view: "results", searches: [], prefs: {} };
 
 const MAX_SHOWN = 40;
+const MAX_SEARCHES = 5;
 const DAY_PARTS = ["morning", "afternoon", "evening"] as const;
-const ACTIONS: LastAction[] = ["search", "compare", "explain", "contact", "save", "confirm", "cancel", "other"];
+const ACTIONS: LastAction[] = ["search", "compare", "explain", "contact", "save", "unsave", "confirm", "cancel", "other"];
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : undefined);
@@ -62,6 +77,11 @@ const str = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) 
 /** The ids in these results, in display order. */
 export function resultIds(results: Listing[]) {
   return results.slice(0, MAX_SHOWN).map(listingId);
+}
+
+/** Remembers `left` as the newest earlier search, when moving on to `next`. */
+export function withSearch(searches: string[], left: string, next: string) {
+  return left && left !== next ? [left, ...searches.filter((s) => s !== left)].slice(0, MAX_SEARCHES) : searches;
 }
 
 /**
@@ -82,9 +102,11 @@ export function sanitizeState(raw: unknown, listings: Listing[], d: FilterDefaul
   let shownIds = ids(s.shownIds);
   let lastAction = ACTIONS.includes(s.lastAction as LastAction) ? (s.lastAction as LastAction) : undefined;
   let view: View = s.view === "compare" ? "compare" : "results";
+  let searches = Array.isArray(s.searches) ? [...new Set(s.searches.map((q) => norm(str(q, 600) ?? "")).filter(Boolean))].slice(0, MAX_SEARCHES) : [];
   const cur = norm(current);
   if (current && cur !== filters) {
     // The investor moved on in the portal: what it shows now is the list.
+    searches = withSearch(searches, filters, cur);
     filters = cur;
     shownIds = resultIds(applyFilters(listings, parseFilters(new URLSearchParams(cur), d)));
     // Only a state that existed can be out of date; a window without one keeps its own lastAction.
@@ -111,8 +133,24 @@ export function sanitizeState(raw: unknown, listings: Listing[], d: FilterDefaul
     focusId: id(s.focusId),
     lastAction,
     pending: sanitizePending(s.pending, id),
+    favourites: sanitizeFavourites(s.favourites, ids),
+    question: sanitizeQuestion(s.question),
+    searches,
     prefs,
   };
+}
+
+function sanitizeFavourites(raw: unknown, ids: (v: unknown) => string[]): PendingFavourites | undefined {
+  const p = obj(raw);
+  const list = ids(p.ids);
+  if ((p.action !== "save" && p.action !== "unsave") || !list.length) return undefined;
+  return { action: p.action, ids: list, ...(p.asked === true ? { asked: true } : {}) };
+}
+
+function sanitizeQuestion(raw: unknown): Question | undefined {
+  const q = obj(raw);
+  const options = (Array.isArray(q.options) ? q.options : []).flatMap((o) => str(o, 80)?.trim() || []).slice(0, 3);
+  return options.length ? { options, about: str(q.about, 200) ?? "" } : undefined;
 }
 
 function sanitizePending(raw: unknown, id: (v: unknown) => string | undefined): Pending | undefined {
@@ -123,6 +161,7 @@ function sanitizePending(raw: unknown, id: (v: unknown) => string | undefined): 
   const day = str(c.day, 24);
   return {
     kind: "contact",
+    ...(p.asked === true ? { asked: true } : {}),
     details: {
       topic,
       propertyId: id(c.propertyId),
@@ -142,5 +181,5 @@ export function activeList(s: ConversationState) {
 
 /** A stable text form of the state, for the answer cache. */
 export function stateKey(s: ConversationState) {
-  return JSON.stringify([s.filters, s.shownIds, s.comparedIds, s.view, s.focusId ?? "", s.lastAction ?? "", s.pending ?? null, s.prefs]);
+  return JSON.stringify([s.filters, s.shownIds, s.comparedIds, s.view, s.focusId ?? "", s.lastAction ?? "", s.pending ?? null, s.favourites ?? null, s.question ?? null, s.searches, s.prefs]);
 }
